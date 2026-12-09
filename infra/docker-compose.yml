@@ -1,0 +1,100 @@
+name: docshare-guard
+
+services:
+  postgres:
+    restart: unless-stopped
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+      REBAC_DB_PASSWORD: ${REBAC_DB_PASSWORD:?Set REBAC_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - docshare_postgres_data:/var/lib/postgresql
+      - ../database/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - docshare-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  backend-java:
+    restart: unless-stopped
+    build:
+      context: ../backend-java
+      dockerfile: Dockerfile
+    environment:
+      SERVER_PORT: "8080"
+      APP_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-docshare_guard}?currentSchema=app
+      APP_DB_USER: docshare_app
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${JAVA_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - docshare-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:8080/health/ready >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+  rebac-go:
+    restart: unless-stopped
+    build:
+      context: ../rebac-go
+      dockerfile: Dockerfile
+    environment:
+      HTTP_ADDR: ":8081"
+      REBAC_DATABASE_URL: postgres://docshare_rebac:${REBAC_DB_PASSWORD:?Set REBAC_DB_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-docshare_guard}?sslmode=disable
+    ports:
+      - "127.0.0.1:${REBAC_PORT:-8081}:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - docshare-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:8081/health/ready >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  frontend:
+    restart: unless-stopped
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080/api/v1}
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
+    networks:
+      - docshare-network
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5173').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 15s
+
+networks:
+  docshare-network:
+    driver: bridge
+
+volumes:
+  docshare_postgres_data:
