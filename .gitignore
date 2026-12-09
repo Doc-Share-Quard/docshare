@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+
+**/target/
+**/dist/
+**/node_modules/
+**/.gradle/
+**/build/
+
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+/DocShare_Guard_Checkpoint1_Specification.md
