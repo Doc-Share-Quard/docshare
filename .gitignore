@@ -3,6 +3,7 @@
 !.env.example
 
 **/target/
+/backend-java/data/
 **/dist/
 **/node_modules/
 **/.gradle/

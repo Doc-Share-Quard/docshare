@@ -30,3 +30,11 @@ server:
   shutdown: graceful
   error:
     include-message: never
+
+docshare:
+  rebac:
+    base-url: ${REBAC_BASE_URL:http://localhost:8081}
+    service-token: ${REBAC_SERVICE_TOKEN:}
+    timeout: ${REBAC_TIMEOUT:1500ms}
+  storage:
+    directory: ${DOCSHARE_STORAGE_DIR:./data/files}

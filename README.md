@@ -1,6 +1,6 @@
 # DocShare Guard
 
-Корпоративное пространство документов. Контрольная точка № 1 от 09.12.2026 — каркас приложения, бизнес-функции ещё не включены.
+Корпоративное пространство документов. Эта ветка добавляет к каркасу Java-клиент ReBAC и часть серверных операций. Для демонстрации через интерфейс нужны объединённые модули входа, React и Go ReBAC.
 
 ## Стек
 
@@ -23,7 +23,7 @@ Git, Docker Engine или Docker Desktop и Docker Compose v2. Для сборк
 
 ## Подготовка окружения
 
-Из корня репозитория выполните `cp .env.example .env`. В PowerShell используйте `Copy-Item .env.example .env`. Замените три значения `change_me_*` случайными локальными паролями из символов `[A-Za-z0-9_-]`. Compose формирует внутренние URL БД. Если порт на хосте занят, задайте свободный порт в соответствующей переменной. Например, `POSTGRES_PORT=15432` меняет только адрес PostgreSQL на хосте. Если изменили `JAVA_PORT`, согласуйте с ним `VITE_API_BASE_URL`.
+Из корня репозитория выполните `cp .env.example .env`. В PowerShell используйте `Copy-Item .env.example .env`. Замените значения `change_me_*` случайными локальными секретами из символов `[A-Za-z0-9_-]`. Compose передаёт один `REBAC_SERVICE_TOKEN` обоим сервисам. Если порт на хосте занят, задайте свободный порт в соответствующей переменной. Если изменили `JAVA_PORT`, согласуйте с ним `VITE_API_BASE_URL`.
 
 ## Запуск
 
@@ -37,7 +37,7 @@ docker compose --env-file .env -f infra/docker-compose.yml up --build
 |---|---|
 | Frontend | http://localhost:5173 |
 | Java | http://localhost:8080 |
-| Go | http://localhost:8081 |
+| Go | `http://rebac-go:8081` внутри сети Compose |
 | PostgreSQL | `localhost:5432`, база `docshare_guard` |
 
 ## Health endpoints
@@ -45,8 +45,8 @@ docker compose --env-file .env -f infra/docker-compose.yml up --build
 ```sh
 curl -i http://localhost:8080/health/live
 curl -i http://localhost:8080/health/ready
-curl -i http://localhost:8081/health/live
-curl -i http://localhost:8081/health/ready
+docker compose --env-file .env -f infra/docker-compose.yml exec rebac-go curl -i http://127.0.0.1:8081/health/live
+docker compose --env-file .env -f infra/docker-compose.yml exec rebac-go curl -i http://127.0.0.1:8081/health/ready
 ```
 
 ## Состояние, логи и база
@@ -67,9 +67,9 @@ docker compose --env-file .env -f infra/docker-compose.yml down
 
 После остановки повторите команду запуска. Скрипты инициализации выполняются только для пустого каталога данных.
 
-## Полный сброс БД
+## Полный сброс БД и файлов
 
-**Следующая команда удаляет локальный том PostgreSQL и все данные в нём.**
+**Следующая команда удаляет локальные тома PostgreSQL и файлового хранилища.**
 
 ```sh
 docker compose --env-file .env -f infra/docker-compose.yml down -v
@@ -83,9 +83,11 @@ docker compose --env-file .env -f infra/docker-compose.yml down -v
 (cd frontend && npm ci && npm run typecheck && npm run build)
 ```
 
-## Следующие контрольные точки
+## Проверка Java → Go
 
-Регистрация, вход, хэширование паролей, JWT и refresh-токены, оценка риска, Telegram, операции с документами, участники групп, выдача и отзыв прав, вычисление ReBAC и наследование, журнал безопасности и административный интерфейс запланированы на последующие этапы. Модель отношений и будущий API описаны в `docs/`.
+В каталоге `backend-java` запустите `./mvnw -Dtest=RebacClientTest test` (в Windows — `.\mvnw.cmd -Dtest=RebacClientTest test`). Тесты поднимают локальный HTTP-сервер и проверяют JSON и служебный заголовок, разрешение, отказ, ошибку и тайм-аут. После слияния с реализацией Go повторите эти сценарии на стенде.
+
+Для маршрутов документов и групп Java ожидает UUID пользователя в серверном `Principal`. Журнал доступен с ролью `SECURITY_ADMIN`. При интеграции с модулем входа эти данные должен передавать серверный механизм аутентификации. SQL-изменения для существующей БД описаны в `database/README.md`.
 
 ## Команда
 
