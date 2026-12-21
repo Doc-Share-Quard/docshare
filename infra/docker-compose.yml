@@ -34,8 +34,15 @@ services:
       APP_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-docshare_guard}?currentSchema=app
       APP_DB_USER: docshare_app
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+      REBAC_BASE_URL: http://rebac-go:8081
+      REBAC_SERVICE_TOKEN: ${REBAC_SERVICE_TOKEN:?Set REBAC_SERVICE_TOKEN in .env}
+      REBAC_TIMEOUT: ${REBAC_TIMEOUT:-1500ms}
+      DOCSHARE_STORAGE_DIR: /var/lib/docshare/files
+      DOCSHARE_UPLOAD_TYPES: ${DOCSHARE_UPLOAD_TYPES:-application/pdf,image/png,image/jpeg}
     ports:
       - "127.0.0.1:${JAVA_PORT:-8080}:8080"
+    volumes:
+      - docshare_files:/var/lib/docshare/files
     depends_on:
       postgres:
         condition: service_healthy
@@ -55,9 +62,8 @@ services:
       dockerfile: Dockerfile
     environment:
       HTTP_ADDR: ":8081"
+      SERVICE_TOKEN: ${REBAC_SERVICE_TOKEN:?Set REBAC_SERVICE_TOKEN in .env}
       REBAC_DATABASE_URL: postgres://docshare_rebac:${REBAC_DB_PASSWORD:?Set REBAC_DB_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-docshare_guard}?sslmode=disable
-    ports:
-      - "127.0.0.1:${REBAC_PORT:-8081}:8081"
     depends_on:
       postgres:
         condition: service_healthy
@@ -92,9 +98,52 @@ services:
       retries: 10
       start_period: 15s
 
+  demo-seed:
+    profiles: [demo]
+    build:
+      context: ../rebac-go
+      dockerfile: Dockerfile
+    entrypoint: ["/usr/local/bin/seed-demo"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-docshare_guard}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+      SERVICE_TOKEN: ${REBAC_SERVICE_TOKEN:?Set REBAC_SERVICE_TOKEN in .env}
+      DEMO_OWNER_PASSWORD: ${DEMO_OWNER_PASSWORD:-}
+      DEMO_READER_PASSWORD: ${DEMO_READER_PASSWORD:-}
+    volumes:
+      - docshare_files:/var/lib/docshare/files
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rebac-go:
+        condition: service_healthy
+    networks:
+      - docshare-network
+
+  api-acceptance:
+    profiles: [acceptance]
+    build:
+      context: ../backend-java
+      dockerfile: Dockerfile
+      target: build
+    entrypoint: ["mvn", "-o", "-B", "-ntp", "-Dtest=ComposeApiAcceptanceTest", "test"]
+    environment:
+      DOCSHARE_COMPOSE_TEST: "true"
+      DOCSHARE_TEST_GO_STATE: available
+      APP_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-docshare_guard}?currentSchema=app
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+      REBAC_BASE_URL: http://rebac-go:8081
+      REBAC_SERVICE_TOKEN: ${REBAC_SERVICE_TOKEN:?Set REBAC_SERVICE_TOKEN in .env}
+      DOCSHARE_STORAGE_DIR: /var/lib/docshare/files
+    volumes:
+      - docshare_files:/var/lib/docshare/files:ro
+    networks:
+      - docshare-network
+
 networks:
   docshare-network:
     driver: bridge
 
 volumes:
   docshare_postgres_data:
+  docshare_files:

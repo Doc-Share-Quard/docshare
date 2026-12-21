@@ -1,0 +1,82 @@
+name: Docker Compose smoke test
+
+on:
+  push:
+    branches:
+      - vadim/java-go-integration
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: docshare-ci
+      POSTGRES_DB: docshare_demo
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Prepare disposable credentials
+        shell: bash
+        run: |
+          for name in POSTGRES_PASSWORD APP_DB_PASSWORD REBAC_DB_PASSWORD REBAC_SERVICE_TOKEN DEMO_OWNER_PASSWORD DEMO_READER_PASSWORD; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::$value"
+            printf '%s=%s\n' "$name" "$value" >> "$GITHUB_ENV"
+          done
+
+      - name: Build and start the services
+        run: |
+          docker compose --env-file .env.example -f infra/docker-compose.yml config --quiet
+          docker compose --env-file .env.example -f infra/docker-compose.yml up --build --wait --wait-timeout 240
+
+      - name: Check Postgres, Java, Go and the frontend
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:8080/health/ready
+          curl --fail --silent --show-error http://127.0.0.1:5173/
+          docker compose --env-file .env.example -f infra/docker-compose.yml exec -T postgres sh -c '
+            psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+              -c "SELECT target_type FROM app.security_events LIMIT 0" \
+              -c "SELECT parent_folder_id FROM app.storage_objects LIMIT 0" \
+              -c "SELECT relation FROM authz.relationship_tuples LIMIT 0"
+          '
+          docker compose --env-file .env.example -f infra/docker-compose.yml exec -T rebac-go sh -c '
+            curl --fail --silent --show-error -H "X-Service-Token: $SERVICE_TOKEN" http://127.0.0.1:8081/v1/schema
+          '
+
+      - name: Seed and verify demo data twice
+        run: |
+          docker compose --env-file .env.example -f infra/docker-compose.yml --profile demo run --rm --build demo-seed
+          docker compose --env-file .env.example -f infra/docker-compose.yml --profile demo run --rm --no-deps demo-seed
+
+      - name: Check that Go rejects and logs a cycle
+        run: |
+          docker compose --env-file .env.example -f infra/docker-compose.yml exec -T rebac-go sh -ec '
+            status="$(curl --silent --show-error -o /dev/null -w "%{http_code}" \
+              -H "X-Service-Token: $SERVICE_TOKEN" -H "Content-Type: application/json" \
+              -d "{\"object_type\":\"folder\",\"object_id\":\"d0000000-0000-4000-8000-000000000004\",\"relation\":\"parent\",\"subject_type\":\"folder\",\"subject_id\":\"d0000000-0000-4000-8000-000000000004\"}" \
+              http://127.0.0.1:8081/v1/relationships)"
+            test "$status" = 409
+          '
+          docker compose --env-file .env.example -f infra/docker-compose.yml logs --no-color rebac-go \
+            | grep -F '"reason":"CYCLE_DETECTED"'
+
+      - name: Check Java API with the real Go service
+        run: docker compose --env-file .env.example -f infra/docker-compose.yml --profile acceptance run --rm --build api-acceptance
+
+      - name: Check that Java blocks access when Go is stopped
+        shell: bash
+        run: |
+          docker compose --env-file .env.example -f infra/docker-compose.yml stop rebac-go
+          docker compose --env-file .env.example -f infra/docker-compose.yml --profile acceptance run --rm -e DOCSHARE_TEST_GO_STATE=stopped api-acceptance
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose --env-file .env.example -f infra/docker-compose.yml logs --no-color --tail 150
+
+      - name: Stop the disposable stack
+        if: always()
+        run: docker compose --env-file .env.example -f infra/docker-compose.yml down --volumes
