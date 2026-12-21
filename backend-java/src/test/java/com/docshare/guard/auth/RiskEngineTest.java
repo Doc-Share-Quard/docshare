@@ -3,10 +3,30 @@ package com.docshare.guard.auth;
 import java.time.LocalTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class RiskEngineTest {
+    @ParameterizedTest
+    @CsvSource({
+            "true,  true,  12, 0,   0, ALLOW",
+            "false, true,  12, 0,  40, CHALLENGE",
+            "true,  false, 12, 0,  20, ALLOW",
+            "true,  true,   2, 0,  15, ALLOW",
+            "true,  true,  12, 3,  30, CHALLENGE",
+            "false, false, 12, 0,  60, CHALLENGE",
+            "false, false,  2, 0,  75, BLOCK",
+            "false, false,  2, 3, 105, BLOCK"
+    })
+    void checksAppendixScenarios(boolean device, boolean ip, int hour, int failures,
+            int expectedScore, RiskEngine.Decision expectedDecision) {
+        var risk = RiskEngine.assess(device, ip, LocalTime.of(hour, 0), failures);
+        assertEquals(expectedScore, risk.score());
+        assertEquals(expectedDecision, risk.decision());
+    }
+
     @Test
     void classifiesDecisionBoundaries() {
         assertEquals(RiskEngine.Decision.ALLOW, new RiskEngine.Assessment(29, List.of()).decision());
