@@ -1,26 +1,40 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { AuthProvider } from './context/AuthContext'
+import { useAuth } from './hooks/useAuth'
 import AppLayout from './layouts/AppLayout'
 import AuthPage from './pages/AuthPage'
 import FilesPage from './pages/FilesPage'
 import { AuditPage, GroupsPage, NotFoundPage, ProfilePage } from './pages/WorkspacePages'
 
-export default function App() {
-  return (
-    <BrowserRouter>
+function AuthRoutes() {
+  const { state } = useAuth()
+  if (state.kind !== 'session') {
+    return (
       <Routes>
-        <Route path="/" element={<Navigate to="/files" replace />} />
-        <Route path="/login" element={<AuthPage mode="login" />} />
-        <Route path="/register" element={<AuthPage mode="register" />} />
-        <Route path="/auth/challenge" element={<AuthPage mode="challenge" />} />
-        <Route element={<AppLayout />}>
-          <Route path="/files" element={<FilesPage />} />
-          <Route path="/files/:folderId" element={<FilesPage />} />
-          <Route path="/groups" element={<GroupsPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/admin/audit" element={<AuditPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Route>
+        <Route path="/login" element={<AuthPage key="login" />} />
+        <Route path="/register" element={<AuthPage key="register" register />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
-    </BrowserRouter>
+    )
+  }
+  return (
+    <Routes>
+      {['/', '/login', '/register', '/auth/*'].map(path =>
+        <Route key={path} path={path} element={<Navigate to="/files" replace />} />
+      )}
+      <Route element={<AppLayout />}>
+        <Route path="/files" element={<FilesPage />} />
+        <Route path="/files/:folderId" element={<FilesPage />} />
+        <Route path="/groups" element={<GroupsPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/admin/audit" element={state.role === 'SECURITY_ADMIN'
+          ? <AuditPage /> : <Navigate to="/files" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
   )
+}
+
+export default function App() {
+  return <BrowserRouter><AuthProvider><AuthRoutes /></AuthProvider></BrowserRouter>
 }

@@ -1,5 +1,6 @@
-import { ClipboardList, FolderClosed, LogIn, UserRound, UsersRound } from 'lucide-react'
-import { Link, NavLink, Outlet } from 'react-router'
+import { useAuth } from '../hooks/useAuth'
+import { ClipboardList, FolderClosed, LogOut, UserRound, UsersRound } from 'lucide-react'
+import { NavLink, Outlet } from 'react-router'
 import Brand from '../components/Brand'
 
 const navigation = [
@@ -10,12 +11,14 @@ const navigation = [
 ]
 
 export default function AppLayout() {
+  const { state, logout, busy } = useAuth()
+  const admin = state.kind === "session" && state.role === "SECURITY_ADMIN"
   return (
     <div className="workspace">
       <aside>
         <Brand />
         <nav aria-label="Основная навигация">
-          {navigation.map(({ to, label, icon: Icon }) => (
+          {navigation.filter(item => admin || item.to !== '/admin/audit').map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to}><Icon size={19} />{label}</NavLink>
           ))}
         </nav>
@@ -23,7 +26,7 @@ export default function AppLayout() {
       <div>
         <header>
           Рабочее пространство
-          <Link to="/login"><LogIn size={18} />Войти</Link>
+          <button disabled={busy} onClick={logout}><LogOut size={18} />Выйти</button>
         </header>
         <main><Outlet /></main>
       </div>
