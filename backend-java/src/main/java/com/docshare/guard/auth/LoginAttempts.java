@@ -28,6 +28,13 @@ class LoginAttempts {
         events.record(user, "LOGIN", "FAILURE", "login_attempt", id, reason);
     }
 
+    boolean knownIp(UUID user, String ip) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM app.login_attempts WHERE user_id = ? AND succeeded
+                    AND source_ip = ?::inet AND attempted_at >= now() - interval '90 days')
+                """, Boolean.class, user, ip));
+    }
+
     boolean knownDevice(UUID user, BrowserDevice device) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS (SELECT 1 FROM app.login_attempts WHERE user_id = ? AND succeeded

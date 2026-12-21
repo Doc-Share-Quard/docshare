@@ -6,9 +6,22 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class LoginAttemptsTest {
+    @Test
+    void recognizesOnlyRecentSuccessfulIpForThisUser() {
+        var jdbc = mock(JdbcTemplate.class);
+        var attempts = new LoginAttempts(jdbc, mock(SecurityEvents.class));
+        UUID user = UUID.randomUUID();
+        when(jdbc.queryForObject(contains("AND succeeded"), eq(Boolean.class), eq(user), eq("::1")))
+                .thenReturn(true);
+        assertTrue(attempts.knownIp(user, "::1"));
+        assertFalse(attempts.knownIp(UUID.randomUUID(), "::1"));
+        verify(jdbc).queryForObject(contains("interval '90 days'"), eq(Boolean.class), eq(user), eq("::1"));
+    }
+
     @Test
     void linksReasonToAttemptEvenForUnknownLogin() {
         var jdbc = mock(JdbcTemplate.class);
