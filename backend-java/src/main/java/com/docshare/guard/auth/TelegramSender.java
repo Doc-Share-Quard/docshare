@@ -31,6 +31,11 @@ class TelegramSender {
         this.json = json;
     }
 
+    void notifyBlocked(long telegramId) {
+        send(Map.of("chat_id", telegramId, "text",
+                "DocShare Guard заблокировал попытку входа с высоким риском."));
+    }
+
     void challenge(long telegramId, UUID id, int number) {
         send(Map.of("chat_id", telegramId, "text", "Выберите число, показанное в DocShare Guard",
                 "reply_markup", Map.of("inline_keyboard", List.of(buttons(id, number)))));
