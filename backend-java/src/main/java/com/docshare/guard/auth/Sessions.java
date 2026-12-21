@@ -41,6 +41,21 @@ class Sessions {
     }
 
     @Transactional
+    public void logout(String raw) {
+        if (raw == null || raw.length() != 43) {
+            return;
+        }
+        jdbc.query("""
+                UPDATE app.sessions SET revoked_at = clock_timestamp()
+                WHERE id = (SELECT session_id FROM app.refresh_tokens WHERE token_hash = ?)
+                    AND revoked_at IS NULL RETURNING user_id, id
+                """, row -> {
+            events.record(row.getObject("user_id", UUID.class), "LOGOUT", "SUCCESS",
+                    "session", row.getObject("id", UUID.class));
+        }, OpaqueTokens.hash(raw));
+    }
+
+    @Transactional
     public Optional<Tokens> rotate(String raw) {
         if (raw == null || raw.length() != 43) {
             return Optional.empty();

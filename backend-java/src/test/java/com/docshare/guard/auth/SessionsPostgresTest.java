@@ -36,6 +36,17 @@ class SessionsPostgresTest {
     }
 
     @Test
+    void logoutRevokesOnlyCurrentFamily() {
+        var first = tx.execute(status -> sessions.start(user));
+        var other = tx.execute(status -> sessions.start(user));
+        tx.executeWithoutResult(status -> sessions.logout(first.refresh()));
+        tx.executeWithoutResult(status -> sessions.logout(first.refresh()));
+        assertFalse(sessions.active(access.verify(first.access())));
+        assertTrue(tx.execute(status -> sessions.rotate(first.refresh())).isEmpty());
+        assertTrue(sessions.active(access.verify(other.access())));
+    }
+
+    @Test
     void concurrentReuseRevokesEvenTheWinningToken() throws Exception {
         var initial = tx.execute(status -> sessions.start(user));
         assertTrue(sessions.active(access.verify(initial.access())));
