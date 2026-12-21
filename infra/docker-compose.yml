@@ -98,6 +98,28 @@ services:
       retries: 10
       start_period: 15s
 
+  demo-seed:
+    profiles: [demo]
+    build:
+      context: ../rebac-go
+      dockerfile: Dockerfile
+    entrypoint: ["/usr/local/bin/seed-demo"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-docshare_guard}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+      SERVICE_TOKEN: ${REBAC_SERVICE_TOKEN:?Set REBAC_SERVICE_TOKEN in .env}
+      DEMO_OWNER_PASSWORD: ${DEMO_OWNER_PASSWORD:-}
+      DEMO_READER_PASSWORD: ${DEMO_READER_PASSWORD:-}
+    volumes:
+      - docshare_files:/var/lib/docshare/files
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rebac-go:
+        condition: service_healthy
+    networks:
+      - docshare-network
+
 networks:
   docshare-network:
     driver: bridge

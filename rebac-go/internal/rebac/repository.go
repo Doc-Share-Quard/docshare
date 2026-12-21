@@ -10,6 +10,11 @@ import (
 // ErrInvalidHierarchy indicates that adding a parent would invalidate the folder graph.
 var ErrInvalidHierarchy = errors.New("invalid folder hierarchy")
 
+var (
+	ErrHierarchyCycle    = fmt.Errorf("%w: %s", ErrInvalidHierarchy, ReasonCycleDetected)
+	ErrHierarchyMaxDepth = fmt.Errorf("%w: %s", ErrInvalidHierarchy, ReasonMaxDepthExceeded)
+)
+
 // Repository предоставляет доступ к отношениям ReBAC в PostgreSQL.
 type Repository struct {
 	db *sql.DB
@@ -78,8 +83,11 @@ func validateParent(ctx context.Context, tx *sql.Tx, tuple Tuple) error {
 		tuple.ObjectID, MaxTraversalDepth).Scan(&cycle, &depth); err != nil {
 		return fmt.Errorf("check folder hierarchy: %w", err)
 	}
-	if cycle || depth > MaxTraversalDepth {
-		return ErrInvalidHierarchy
+	if cycle {
+		return ErrHierarchyCycle
+	}
+	if depth > MaxTraversalDepth {
+		return ErrHierarchyMaxDepth
 	}
 	return nil
 }

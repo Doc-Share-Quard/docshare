@@ -83,6 +83,17 @@ docker compose --env-file .env -f infra/docker-compose.yml down -v
 (cd frontend && npm ci && npm run typecheck && npm run build)
 ```
 
+## Демонстрационные данные
+
+Создайте `.env.demo` на основе `.env.example`. Укажите отдельную базу `POSTGRES_DB=docshare_demo`, заполните служебные секреты и задайте разные пароли `DEMO_OWNER_PASSWORD` и `DEMO_READER_PASSWORD` длиной от 12 до 72 байт. Для стенда используется отдельный Compose-проект. При параллельном запуске основного стенда задайте свободные порты в `.env.demo`.
+
+```sh
+docker compose --env-file .env.demo -p docshare-demo -f infra/docker-compose.yml up --build --wait
+docker compose --env-file .env.demo -p docshare-demo -f infra/docker-compose.yml --profile demo run --rm --build demo-seed
+```
+
+Одноразовый сервис создаёт пользователей `demo-owner` и `demo-reader`, их личные папки, группу **Demo editors** и файл `Shared demo/welcome.pdf`. Читатель получает унаследованное право редактора через группу и не имеет доступа к личной папке владельца. Сервис проверяет оба решения через Go API. Повторный запуск сохраняет первоначальные пароли и не создаёт дубликаты. Модуль входа и интерфейс команды потребуются для использования этих учётных записей через сайт.
+
 ## Проверка Java → Go
 
 В каталоге `backend-java` запустите `./mvnw -Dtest=RebacClientTest test` (в Windows — `.\mvnw.cmd -Dtest=RebacClientTest test`). Тесты поднимают локальный HTTP-сервер и проверяют JSON и служебный заголовок, разрешение, отказ, ошибку и тайм-аут. Тесты Go запускаются командой `go test ./...` из `rebac-go`. Для тестов Go с PostgreSQL задайте `REBAC_TEST_DATABASE_URL` на отдельную тестовую базу с применёнными SQL-файлами.

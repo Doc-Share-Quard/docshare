@@ -142,8 +142,8 @@ func TestParentHierarchyWrites(t *testing.T) {
 	root := newTestUUID(t)
 	child := newTestUUID(t)
 	add(parent(child, root))
-	if err := repo.Add(ctx, parent(root, child)); !errors.Is(err, ErrInvalidHierarchy) {
-		t.Fatalf("cyclic parent = %v, want invalid hierarchy", err)
+	if err := repo.Add(ctx, parent(root, child)); !errors.Is(err, ErrHierarchyCycle) {
+		t.Fatalf("cyclic parent = %v, want hierarchy cycle", err)
 	}
 	if err := repo.Add(ctx, parent(child, root)); err != nil {
 		t.Fatalf("repeat valid parent: %v", err)
@@ -155,11 +155,11 @@ func TestParentHierarchyWrites(t *testing.T) {
 		add(parent(next, leaf))
 		leaf = next
 	}
-	if err := repo.Add(ctx, parent(newTestUUID(t), leaf)); !errors.Is(err, ErrInvalidHierarchy) {
-		t.Fatalf("parent beyond maximum depth = %v, want invalid hierarchy", err)
+	if err := repo.Add(ctx, parent(newTestUUID(t), leaf)); !errors.Is(err, ErrHierarchyMaxDepth) {
+		t.Fatalf("parent beyond maximum depth = %v, want depth limit", err)
 	}
-	if err := repo.Add(ctx, parent(root, newTestUUID(t))); !errors.Is(err, ErrInvalidHierarchy) {
-		t.Fatalf("parent extending existing descendants = %v, want invalid hierarchy", err)
+	if err := repo.Add(ctx, parent(root, newTestUUID(t))); !errors.Is(err, ErrHierarchyMaxDepth) {
+		t.Fatalf("parent extending existing descendants = %v, want depth limit", err)
 	}
 }
 

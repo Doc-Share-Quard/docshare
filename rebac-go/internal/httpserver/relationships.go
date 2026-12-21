@@ -33,6 +33,12 @@ func (h *RelationshipHandler) Add(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.repository.Add(r.Context(), tuple); err != nil {
 		if errors.Is(err, rebac.ErrInvalidHierarchy) {
+			switch {
+			case errors.Is(err, rebac.ErrHierarchyCycle):
+				logHierarchyRejection(r.Context(), "add_parent", tuple.ObjectType, tuple.ObjectID, rebac.ReasonCycleDetected)
+			case errors.Is(err, rebac.ErrHierarchyMaxDepth):
+				logHierarchyRejection(r.Context(), "add_parent", tuple.ObjectType, tuple.ObjectID, rebac.ReasonMaxDepthExceeded)
+			}
 			http.Error(w, "invalid folder hierarchy", http.StatusConflict)
 			return
 		}

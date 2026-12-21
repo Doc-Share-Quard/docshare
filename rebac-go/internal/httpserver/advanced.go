@@ -18,8 +18,8 @@ const (
 )
 
 var (
-	errEffectiveCycle    = errors.New("CYCLE_DETECTED")
-	errEffectiveMaxDepth = errors.New("MAX_DEPTH_EXCEEDED")
+	errEffectiveCycle    = errors.New(rebac.ReasonCycleDetected)
+	errEffectiveMaxDepth = errors.New(rebac.ReasonMaxDepthExceeded)
 )
 
 type AdvancedRepository interface {
@@ -163,6 +163,7 @@ func (h *AdvancedHandler) BatchCheck(
 			return
 		}
 
+		logHierarchyRejection(r.Context(), "check_batch", object.typ, object.id, result.Reason)
 		response.Results = append(response.Results, BatchCheckItem{
 			Object:  object.value,
 			Allowed: result.Allowed,
@@ -298,14 +299,16 @@ func (h *AdvancedHandler) EffectiveAccess(
 	if err := walk(objectType, objectID, 0); err != nil {
 		switch {
 		case errors.Is(err, errEffectiveCycle):
+			logHierarchyRejection(r.Context(), "effective_access", objectType, objectID, rebac.ReasonCycleDetected)
 			writeRelationshipResponse(w, http.StatusConflict, EffectiveAccessError{
 				Error:  "effective access traversal failed",
-				Reason: "CYCLE_DETECTED",
+				Reason: rebac.ReasonCycleDetected,
 			})
 		case errors.Is(err, errEffectiveMaxDepth):
+			logHierarchyRejection(r.Context(), "effective_access", objectType, objectID, rebac.ReasonMaxDepthExceeded)
 			writeRelationshipResponse(w, http.StatusConflict, EffectiveAccessError{
 				Error:  "effective access traversal failed",
-				Reason: "MAX_DEPTH_EXCEEDED",
+				Reason: rebac.ReasonMaxDepthExceeded,
 			})
 		default:
 			writeRelationshipResponse(w, http.StatusServiceUnavailable, EffectiveAccessError{

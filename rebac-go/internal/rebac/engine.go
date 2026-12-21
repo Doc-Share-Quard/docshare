@@ -7,6 +7,11 @@ import (
 
 const MaxTraversalDepth = 32
 
+const (
+	ReasonCycleDetected    = "CYCLE_DETECTED"
+	ReasonMaxDepthExceeded = "MAX_DEPTH_EXCEEDED"
+)
+
 type Permission string
 
 const (
@@ -121,13 +126,13 @@ func (e *Engine) Check(
 		}
 
 		if depth > MaxTraversalDepth {
-			return "MAX_DEPTH_EXCEEDED", nil
+			return ReasonMaxDepthExceeded, nil
 		}
 
 		key := string(currentType) + ":" + currentID
 
 		if stack[key] {
-			return "CYCLE_DETECTED", nil
+			return ReasonCycleDetected, nil
 		}
 
 		stack[key] = true
@@ -196,7 +201,7 @@ func (e *Engine) Check(
 			parentKey := string(SubjectTypeFolder) + ":" + parent.SubjectID
 
 			if stack[parentKey] {
-				return "CYCLE_DETECTED", nil
+				return ReasonCycleDetected, nil
 			}
 
 			nextPath := append([]string(nil), path...)

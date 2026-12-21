@@ -100,6 +100,7 @@ func (h *CheckHandler) Check(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	logHierarchyRejection(r.Context(), "check", objectType, objectID, result.Reason)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(result)
