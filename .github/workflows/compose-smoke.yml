@@ -1,0 +1,55 @@
+name: Docker Compose smoke test
+
+on:
+  push:
+    branches:
+      - codex/java-go-integration
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: docshare-ci
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Prepare disposable credentials
+        shell: bash
+        run: |
+          for name in POSTGRES_PASSWORD APP_DB_PASSWORD REBAC_DB_PASSWORD REBAC_SERVICE_TOKEN; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::$value"
+            printf '%s=%s\n' "$name" "$value" >> "$GITHUB_ENV"
+          done
+
+      - name: Build and start the services
+        run: |
+          docker compose --env-file .env.example -f infra/docker-compose.yml config --quiet
+          docker compose --env-file .env.example -f infra/docker-compose.yml up --build --wait --wait-timeout 240
+
+      - name: Check Postgres, Java, Go and the frontend
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:8080/health/ready
+          curl --fail --silent --show-error http://127.0.0.1:5173/
+          docker compose --env-file .env.example -f infra/docker-compose.yml exec -T postgres sh -c '
+            psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+              -c "SELECT target_type FROM app.security_events LIMIT 0" \
+              -c "SELECT parent_folder_id FROM app.storage_objects LIMIT 0" \
+              -c "SELECT relation FROM authz.relationship_tuples LIMIT 0"
+          '
+          docker compose --env-file .env.example -f infra/docker-compose.yml exec -T rebac-go sh -c '
+            curl --fail --silent --show-error -H "X-Service-Token: $SERVICE_TOKEN" http://127.0.0.1:8081/v1/schema
+          '
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose --env-file .env.example -f infra/docker-compose.yml logs --no-color --tail 150
+
+      - name: Stop the disposable stack
+        if: always()
+        run: docker compose --env-file .env.example -f infra/docker-compose.yml down --volumes
