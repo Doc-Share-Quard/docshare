@@ -36,6 +36,24 @@ class SessionsPostgresTest {
     }
 
     @Test
+    void abandonedChallengeCountsOnceAtNextRiskCheck() {
+        var events = new SecurityEvents(jdbc);
+        var history = new LoginAttempts(jdbc, events);
+        var challenges = new Challenges(jdbc, history, events);
+        var attempt = history.begin(user, "::1", BrowserDevice.fromCookie(null));
+        var challenge = challenges.create(user, attempt, 42, OpaqueTokens.generate());
+        tx.executeWithoutResult(status -> challenges.expireAbandoned(user));
+        assertEquals(0, history.recentFailures(user));
+        jdbc.update("UPDATE app.login_challenges SET expires_at = now() - interval '1 second' WHERE id = ?",
+                challenge.id());
+        tx.executeWithoutResult(status -> challenges.expireAbandoned(user));
+        tx.executeWithoutResult(status -> challenges.expireAbandoned(user));
+        assertEquals(1, history.recentFailures(user));
+        assertEquals("EXPIRED", jdbc.queryForObject("SELECT state FROM app.login_challenges WHERE id = ?",
+                String.class, challenge.id()));
+    }
+
+    @Test
     void incorrectAndLateAnswersAreTerminal() {
         var events = new SecurityEvents(jdbc);
         var history = new LoginAttempts(jdbc, events);

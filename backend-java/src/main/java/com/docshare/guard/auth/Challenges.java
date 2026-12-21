@@ -34,6 +34,21 @@ class Challenges {
         return challenge;
     }
 
+    // The browser may stop polling before the deadline. Close those attempts before scoring again.
+    @Transactional
+    public void expireAbandoned(UUID user) {
+        jdbc.query("""
+                UPDATE app.login_challenges c SET state = 'EXPIRED'
+                FROM app.login_attempts a
+                WHERE a.id = c.attempt_id AND a.user_id = ? AND a.reason = 'PENDING'
+                    AND c.state IN ('PENDING','CONFIRMED') AND c.expires_at <= clock_timestamp()
+                RETURNING c.id, c.attempt_id
+                """, row -> {
+            attempts.finish(user, row.getObject(2, UUID.class), false, "EXPIRED");
+            events.record(user, "CHALLENGE", "EXPIRED", "challenge", row.getObject(1, UUID.class));
+        }, user);
+    }
+
     @Transactional
     public void answer(UUID id, long sender, int selection) {
         var rows = jdbc.query("""

@@ -33,6 +33,7 @@ class LoginService {
 
     Result login(String username, String password, String ip, BrowserDevice device) {
         UUID user = credentials.verify(username, password, ip);
+        challenges.expireAbandoned(user);
         UUID attempt = attempts.begin(user, ip, device);
         var decision = risk.evaluate(user, ip, device, attempt).decision();
         if (decision == RiskEngine.Decision.ALLOW) {
