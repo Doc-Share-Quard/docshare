@@ -1,5 +1,6 @@
 package com.docshare.guard.auth;
 
+import com.docshare.guard.audit.SecurityEvents;
 import com.docshare.guard.documents.FolderService;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -14,7 +15,9 @@ import static org.mockito.Mockito.*;
 class RegistrationServiceTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final FolderService folders = mock(FolderService.class);
-    private final RegistrationService service = new RegistrationService(jdbc, new PasswordConfig().passwordEncoder(), folders);
+    private final SecurityEvents events = mock(SecurityEvents.class);
+    private final RegistrationService service = new RegistrationService(
+            jdbc, new PasswordConfig().passwordEncoder(), folders, events);
 
     @Test
     void createsRootAndStoresOnlyHash() {
@@ -23,6 +26,7 @@ class RegistrationServiceTest {
         verify(jdbc).update(contains("INSERT INTO app.users"), eq(id), eq("user"), eq("a@example.org"), eq("A"),
                 argThat((String hash) -> new PasswordConfig().passwordEncoder().matches(input, hash)));
         verify(folders).createPersonalRoot(id);
+        verify(events).record(id, "REGISTRATION", "SUCCESS", "user", id);
     }
 
     @Test
@@ -31,7 +35,7 @@ class RegistrationServiceTest {
         var error = assertThrows(ResponseStatusException.class,
                 () -> service.register("user", null, "A", UUID.randomUUID().toString()));
         assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
-        verifyNoInteractions(folders);
+        verifyNoInteractions(events, folders);
     }
 
     @Test

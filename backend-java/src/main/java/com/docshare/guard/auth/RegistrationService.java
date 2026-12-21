@@ -1,5 +1,6 @@
 package com.docshare.guard.auth;
 
+import com.docshare.guard.audit.SecurityEvents;
 import com.docshare.guard.documents.FolderService;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -17,7 +18,10 @@ class RegistrationService {
     private final PasswordEncoder passwords;
     private final FolderService folders;
 
-    RegistrationService(JdbcTemplate jdbc, PasswordEncoder passwords, FolderService folders) {
+    private final SecurityEvents events;
+
+    RegistrationService(JdbcTemplate jdbc, PasswordEncoder passwords, FolderService folders, SecurityEvents events) {
+        this.events = events;
         this.jdbc = jdbc;
         this.passwords = passwords;
         this.folders = folders;
@@ -43,6 +47,7 @@ class RegistrationService {
         } catch (DuplicateKeyException duplicate) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Account already exists");
         }
+        events.record(id, "REGISTRATION", "SUCCESS", "user", id);
         folders.createPersonalRoot(id);
         return id;
     }
