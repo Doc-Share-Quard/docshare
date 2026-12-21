@@ -36,6 +36,23 @@ class SessionsPostgresTest {
     }
 
     @Test
+    void onlyOwnerMayRespondAndReplayClosesChallenge() {
+        var events = new SecurityEvents(jdbc);
+        var history = new LoginAttempts(jdbc, events);
+        var challenges = new Challenges(jdbc, history, events);
+        var attempt = history.begin(user, "::1", BrowserDevice.fromCookie(null));
+        var challenge = challenges.create(user, attempt, 42, OpaqueTokens.generate());
+        String sql = "SELECT state FROM app.login_challenges WHERE id = ?";
+        tx.executeWithoutResult(status -> challenges.answer(challenge.id(), 99, challenge.number()));
+        assertEquals("PENDING", jdbc.queryForObject(sql, String.class, challenge.id()));
+        tx.executeWithoutResult(status -> challenges.answer(challenge.id(), 42, challenge.number()));
+        assertEquals("CONFIRMED", jdbc.queryForObject(sql, String.class, challenge.id()));
+        tx.executeWithoutResult(status -> challenges.answer(challenge.id(), 42, challenge.number()));
+        assertEquals("REPLAY", jdbc.queryForObject(sql, String.class, challenge.id()));
+        assertEquals(1, history.recentFailures(user));
+    }
+
+    @Test
     void distinguishesPendingFailedAndSuccessfulHistory() {
         var history = new LoginAttempts(jdbc, new SecurityEvents(jdbc));
         var device = BrowserDevice.fromCookie(null);

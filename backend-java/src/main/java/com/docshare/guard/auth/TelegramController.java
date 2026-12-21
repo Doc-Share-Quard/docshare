@@ -3,6 +3,7 @@ package com.docshare.guard.auth;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -18,9 +19,13 @@ class TelegramController {
     private final String secret;
     private final String bot;
 
-    TelegramController(TelegramBindings bindings, @Value("${TELEGRAM_WEBHOOK_SECRET:}") String secret,
+    private final Challenges challenges;
+
+    TelegramController(TelegramBindings bindings, Challenges challenges,
+            @Value("${TELEGRAM_WEBHOOK_SECRET:}") String secret,
             @Value("${TELEGRAM_BOT_NAME:}") String bot) {
         this.bindings = bindings;
+        this.challenges = challenges;
         this.secret = secret;
         this.bot = bot;
     }
@@ -40,6 +45,17 @@ class TelegramController {
         if (secret.isBlank() || !MessageDigest.isEqual(secret.getBytes(StandardCharsets.UTF_8),
                 supplied.getBytes(StandardCharsets.UTF_8))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (update.has("callback_query")) {
+            var callback = update.path("callback_query");
+            var sender = callback.path("from").path("id");
+            String data = callback.path("data").asString("");
+            if (sender.isIntegralNumber() && sender.canConvertToLong() && sender.asLong() > 0
+                    && data.matches("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:[0-9]{2}")) {
+                challenges.answer(UUID.fromString(data.substring(0, 36)), sender.asLong(),
+                        Integer.parseInt(data.substring(37)));
+            }
+            return;
         }
         var message = update.path("message");
         var from = message.path("from").path("id");
