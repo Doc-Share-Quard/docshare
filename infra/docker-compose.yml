@@ -133,7 +133,7 @@ services:
       context: ../backend-java
       dockerfile: Dockerfile
       target: build
-    entrypoint: ["mvn", "-o", "-B", "-ntp", "-Dtest=ComposeApiAcceptanceTest", "test"]
+    entrypoint: ["mvn", "-o", "-B", "-ntp", "-Dtest=ComposeApiAcceptanceTest,ComposeAuthTest", "test"]
     environment:
       DOCSHARE_COMPOSE_TEST: "true"
       DOCSHARE_TEST_GO_STATE: available
