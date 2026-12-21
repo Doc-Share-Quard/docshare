@@ -13,6 +13,18 @@ class TelegramChallengeTest {
     private final TelegramChallenge challenge = TelegramChallenge.create(user, attempt, 42, start);
 
     @Test
+    void checksSenderAndChallengeBeforeAnswer() {
+        int answer = challenge.number();
+        assertEquals(TelegramChallenge.Answer.FOREIGN, challenge.evaluate(challenge.id(), 99, answer, start));
+        assertEquals(TelegramChallenge.Answer.FOREIGN, challenge.evaluate(UUID.randomUUID(), 42, answer, start));
+        assertEquals(TelegramChallenge.Answer.REJECTED, challenge.evaluate(challenge.id(), 42, answer + 1, start));
+        assertEquals(TelegramChallenge.Answer.EXPIRED,
+                challenge.evaluate(challenge.id(), 42, answer, start.plusSeconds(120)));
+        assertEquals(TelegramChallenge.Answer.CONFIRMED,
+                challenge.evaluate(challenge.id(), 42, answer, start.plusSeconds(119)));
+    }
+
+    @Test
     void bindsNumberToOneAttempt() {
         assertEquals(user, challenge.user());
         assertEquals(attempt, challenge.attempt());

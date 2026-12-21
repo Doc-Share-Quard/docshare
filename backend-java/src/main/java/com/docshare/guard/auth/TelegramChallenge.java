@@ -14,6 +14,18 @@ record TelegramChallenge(UUID id, UUID user, UUID attempt, long telegramId, int 
                 RANDOM.nextInt(10, 100), now.plus(TTL));
     }
 
+    enum Answer { FOREIGN, EXPIRED, REJECTED, CONFIRMED }
+
+    Answer evaluate(UUID challengeId, long sender, int selection, Instant now) {
+        if (!id.equals(challengeId) || sender != telegramId) {
+            return Answer.FOREIGN;
+        }
+        if (!now.isBefore(expiresAt)) {
+            return Answer.EXPIRED;
+        }
+        return number == selection ? Answer.CONFIRMED : Answer.REJECTED;
+    }
+
     @Override
     public String toString() {
         return "TelegramChallenge[redacted]";
