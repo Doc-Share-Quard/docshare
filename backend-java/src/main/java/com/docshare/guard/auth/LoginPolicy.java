@@ -16,6 +16,14 @@ class LoginPolicy {
         this.events = events;
     }
 
+    long requireBinding(UUID user, UUID attempt, Long telegramId) {
+        if (telegramId == null || telegramId <= 0) {
+            events.record(user, "LOGIN_BLOCKED", "DENIED", "login_attempt", attempt, "MISSING_TELEGRAM");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        return telegramId;
+    }
+
     void rejectBlocked(UUID user, UUID attempt, RiskEngine.Decision decision, Long telegramId) {
         if (decision != RiskEngine.Decision.BLOCK) {
             return;

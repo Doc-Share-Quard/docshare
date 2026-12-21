@@ -27,6 +27,14 @@ class LoginPolicyTest {
     }
 
     @Test
+    void challengeRequiresBoundAccount() {
+        assertThrows(ResponseStatusException.class, () -> policy.requireBinding(user, attempt, null));
+        verify(events).record(user, "LOGIN_BLOCKED", "DENIED", "login_attempt", attempt, "MISSING_TELEGRAM");
+        assertEquals(42L, policy.requireBinding(user, attempt, 42L));
+        verifyNoInteractions(telegram);
+    }
+
+    @Test
     void blocksWithoutTelegram() {
         assertThrows(ResponseStatusException.class,
                 () -> policy.rejectBlocked(user, attempt, RiskEngine.Decision.BLOCK, null));
