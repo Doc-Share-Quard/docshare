@@ -1,14 +1,31 @@
 package com.docshare.guard.auth;
 
+import com.docshare.guard.audit.SecurityEvents;
 import java.time.LocalTime;
+import java.util.UUID;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 class RiskEngineTest {
+    @Test
+    void recordsAssessmentWithAllReasons() {
+        var attempts = mock(LoginAttempts.class);
+        var events = mock(SecurityEvents.class);
+        UUID user = UUID.randomUUID();
+        UUID attempt = UUID.randomUUID();
+        when(attempts.recentFailures(user)).thenReturn(3);
+        var risk = new RiskEngine(attempts, events, "UTC")
+                .evaluate(user, "::1", BrowserDevice.fromCookie(null), attempt);
+        assertEquals(RiskEngine.Decision.BLOCK, risk.decision());
+        verify(events).record(user, "LOGIN_RISK", "BLOCK", "login_attempt", attempt,
+                risk.score(), risk.reasons().toArray(String[]::new));
+    }
+
     @ParameterizedTest
     @CsvSource({
             "true,  true,  12, 0,   0, ALLOW",

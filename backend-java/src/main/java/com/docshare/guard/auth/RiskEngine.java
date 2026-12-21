@@ -1,14 +1,36 @@
 package com.docshare.guard.auth;
 
+import com.docshare.guard.audit.SecurityEvents;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
 
-final class RiskEngine {
+@Service
+class RiskEngine {
     private static final LocalTime START = LocalTime.of(7, 0);
     private static final LocalTime END = LocalTime.of(22, 0);
 
-    private RiskEngine() {}
+    private final LoginAttempts attempts;
+    private final SecurityEvents events;
+    private final ZoneId zone;
+
+    RiskEngine(LoginAttempts attempts, SecurityEvents events, @Value("${APP_TIME_ZONE:UTC}") String zone) {
+        this.attempts = attempts;
+        this.events = events;
+        this.zone = ZoneId.of(zone);
+    }
+
+    Assessment evaluate(UUID user, String ip, BrowserDevice device, UUID attemptId) {
+        Assessment risk = assess(attempts.knownDevice(user, device), attempts.knownIp(user, ip),
+                LocalTime.now(zone), attempts.recentFailures(user));
+        events.record(user, "LOGIN_RISK", risk.decision().name(), "login_attempt", attemptId,
+                risk.score(), risk.reasons().toArray(String[]::new));
+        return risk;
+    }
 
     static Assessment assess(boolean knownDevice, boolean knownIp, LocalTime time, int recentFailures) {
         List<String> reasons = new ArrayList<>();
