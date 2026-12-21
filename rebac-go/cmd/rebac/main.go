@@ -2,6 +2,10 @@ package main
 
 import (
 	"context"
+	"docshare-guard/rebac-go/internal/config"
+	"docshare-guard/rebac-go/internal/database"
+	"docshare-guard/rebac-go/internal/httpserver"
+	"docshare-guard/rebac-go/internal/rebac"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -9,10 +13,6 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
-
-	"docshare-guard/rebac-go/internal/config"
-	"docshare-guard/rebac-go/internal/database"
-	"docshare-guard/rebac-go/internal/httpserver"
 )
 
 func main() {
@@ -36,7 +36,16 @@ func run() error {
 	}
 	defer db.Close()
 
-	server := httpserver.New(cfg.HTTPAddr, db)
+	repository := rebac.NewRepository(db)
+	engine := rebac.NewEngine(repository)
+
+	server := httpserver.New(
+		cfg.HTTPAddr,
+		db,
+		cfg.ServiceToken,
+		repository,
+		engine,
+	)
 	serverErrors := make(chan error, 1)
 	go func() {
 		serverErrors <- server.ListenAndServe()
