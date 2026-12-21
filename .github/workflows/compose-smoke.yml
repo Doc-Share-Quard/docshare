@@ -3,7 +3,7 @@ name: Docker Compose smoke test
 on:
   push:
     branches:
-      - codex/java-go-integration
+      - vadim/java-go-integration
   workflow_dispatch:
 
 permissions:
