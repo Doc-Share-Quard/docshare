@@ -1,22 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { ArrowLeft, ChevronRight, Download, Ellipsis, FileImage, FileText, Folder, FolderOpen,
-  FolderPlus, Pencil, Search, Trash2, Upload } from 'lucide-react'
+  FolderPlus, Pencil, UsersRound, Search, Trash2, Upload } from 'lucide-react'
 import { fileError, javaFiles, type Entry, type FilesService } from '../api/files'
 import { useAuth } from '../hooks/useAuth'
 import FileDialog, { type Action } from '../components/FileDialog'
 import '../styles/files.css'
+import AccessDialog from '../components/AccessDialog'
+import { javaAccess, type AccessService, type Subject } from '../api/access'
 
 const mocks = import.meta.env.DEV && import.meta.env.VITE_MOCK_FILES === 'true'
   ? await import('../mocks/files') : undefined
 
 export default function FilesPage() {
   const { state } = useAuth()
+  const mock = mocks?.mockFiles(state)
   const { folderId } = useParams()
-  return <Directory key={folderId ?? '/'} folderId={folderId} service={mocks?.mockFiles(state) ?? javaFiles} />
+  return <Directory key={folderId ?? '/'} folderId={folderId} service={mock ?? javaFiles}
+    access={mock?.access ?? javaAccess} subjects={mock?.subjects} />
 }
 
-function Directory({ folderId, service }: { folderId?: string; service: FilesService }) {
+function Directory({ folderId, service, access, subjects }: {
+  folderId?: string; service: FilesService; access: AccessService; subjects?: Subject[]
+}) {
   const location = useLocation()
   const trail: Entry[] = folderId ? location.state?.trail ?? [{ id: folderId, name: 'Текущая папка', type: 'folder' }] : []
   const [folder, setFolder] = useState('')
@@ -27,6 +33,7 @@ function Directory({ folderId, service }: { folderId?: string; service: FilesSer
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [action, setAction] = useState<Action>()
+  const [sharing, setSharing] = useState<Entry>()
   const [menu, setMenu] = useState('')
   const picker = useRef<HTMLInputElement>(null)
 
@@ -167,6 +174,7 @@ function Directory({ folderId, service }: { folderId?: string; service: FilesSer
                       <button onClick={() => download(item)}><Download />Скачать</button>
                       <button onClick={() => show({ kind: 'rename', item })}><Pencil />Переименовать</button>
                     </>}
+                    <button onClick={() => { setMenu(''); setSharing(item) }}><UsersRound />Управление доступом</button>
                     <button className="remove" onClick={() => show({ kind: 'remove', item })}><Trash2 />Удалить</button>
                   </div>}
                 </td>
@@ -175,6 +183,7 @@ function Directory({ folderId, service }: { folderId?: string; service: FilesSer
           })}</tbody>
         </table>
       )}
+      {sharing && <AccessDialog item={sharing} ancestors={trail} service={access} subjects={subjects} close={() => setSharing(undefined)} />}
       {action && <FileDialog action={action} busy={busy} error={error} close={() => show()}
         submit={name => run(() => {
           if (action.kind === 'create') return service.create(folder, name)

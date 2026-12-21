@@ -1,12 +1,16 @@
+import { createAccess, subjects } from './access'
+import type { AccessService } from '../api/access'
 import { ApiError } from '../api/client'
 import { validateFile, type Entry, type FilesService } from '../api/files'
 
-const sessions = new WeakMap<object, FilesService>()
+type MockFiles = FilesService & { access: AccessService; subjects: typeof subjects }
+const sessions = new WeakMap<object, MockFiles>()
 
-export function mockFiles(session: object): FilesService {
+export function mockFiles(session: object): MockFiles {
   const existing = sessions.get(session)
   if (existing) return existing
   const root: Entry = { id: crypto.randomUUID(), name: 'Мои файлы', type: 'folder' }
+  const parents = new Map<string, Entry>()
   const folders = new Map<string, Entry[]>([[root.id, []]])
   const blobs = new Map<string, Blob>()
 
@@ -31,6 +35,7 @@ export function mockFiles(session: object): FilesService {
     const item: Entry = { id, name, type: blob ? 'document' : 'folder' }
     if (blob) blobs.set(id, blob)
     else folders.set(id, [])
+    parents.set(id, parent === root.id ? root : locate(parent).item)
     list.push(item)
     return { ...item }
   }
@@ -42,7 +47,8 @@ export function mockFiles(session: object): FilesService {
   add(root.id, 'Образец.png', png)
   add(archive.id, 'Миниатюра.png', png)
 
-  const service: FilesService = {
+  const service: MockFiles = {
+    access: createAccess(parents, project), subjects,
     async root() { return { ...root } },
     async children(id, signal) {
       await new Promise(resolve => setTimeout(resolve, 180))
@@ -69,6 +75,7 @@ export function mockFiles(session: object): FilesService {
       if (id === root.id) throw new ApiError(403)
       const { list, item } = locate(id)
       if (item.type === 'folder' && children(id).length) throw new ApiError(409)
+      parents.delete(id)
       folders.delete(id)
       blobs.delete(id)
       list.splice(list.indexOf(item), 1)
