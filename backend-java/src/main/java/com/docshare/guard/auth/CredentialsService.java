@@ -15,7 +15,10 @@ class CredentialsService {
     private final LoginAttempts attempts;
     private final String dummyHash;
 
-    CredentialsService(JdbcTemplate jdbc, PasswordEncoder passwords, LoginAttempts attempts) {
+    private final LoginLimiter limiter;
+
+    CredentialsService(JdbcTemplate jdbc, PasswordEncoder passwords, LoginAttempts attempts, LoginLimiter limiter) {
+        this.limiter = limiter;
         this.jdbc = jdbc;
         this.passwords = passwords;
         this.attempts = attempts;
@@ -23,6 +26,7 @@ class CredentialsService {
     }
 
     UUID verify(String username, String password, String ip) {
+        limiter.check(ip);
         String login = username == null ? "" : username.strip();
         if (login.length() > 80 || login.indexOf(0) >= 0) {
             login = "";

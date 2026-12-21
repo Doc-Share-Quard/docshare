@@ -14,7 +14,8 @@ class CredentialsServiceTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final LoginAttempts attempts = mock(LoginAttempts.class);
     private final PasswordConfig config = new PasswordConfig();
-    private final CredentialsService service = new CredentialsService(jdbc, config.passwordEncoder(), attempts);
+    private final LoginLimiter limiter = mock(LoginLimiter.class);
+    private final CredentialsService service = new CredentialsService(jdbc, config.passwordEncoder(), attempts, limiter);
     private final UUID user = UUID.randomUUID();
     private final String input = UUID.randomUUID().toString();
     private static final String IP = "192.0.2.1";
@@ -28,6 +29,7 @@ class CredentialsServiceTest {
     void acceptsActiveAccount() {
         account(true);
         assertEquals(user, service.verify("user", input, IP));
+        verify(limiter).check(IP);
         verifyNoInteractions(attempts);
     }
 
