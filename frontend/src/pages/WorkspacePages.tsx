@@ -1,14 +1,6 @@
-import { ClipboardList, FileQuestion, UserRound } from 'lucide-react'
+import { ClipboardList, FileQuestion } from 'lucide-react'
 import { Link } from 'react-router'
 import Placeholder from '../components/Placeholder'
-
-export function ProfilePage() {
-  return (
-    <Placeholder title="Профиль" icon={UserRound}>
-      <p>Здесь появятся данные учётной записи и настройки безопасности.</p>
-    </Placeholder>
-  )
-}
 
 export function AuditPage() {
   return (

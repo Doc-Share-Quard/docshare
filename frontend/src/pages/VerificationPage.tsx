@@ -1,19 +1,10 @@
-import { useEffect, useState } from 'react'
+import Countdown from '../components/Countdown'
+import TelegramBinding from '../components/TelegramBinding'
 import Brand from '../components/Brand'
 import { useAuth } from '../hooks/useAuth'
 
-function Countdown({ expiresAt }: { expiresAt: number }) {
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  const seconds = Math.max(0, Math.ceil((expiresAt - now) / 1000))
-  return <p role="timer">Осталось {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</p>
-}
-
 export default function VerificationPage() {
-  const { state, Bot, busy, logout, link } = useAuth()
+  const { state, Bot, busy, logout, binding, logoutError } = useAuth()
   return (
     <main className="auth">
       <section>
@@ -28,12 +19,13 @@ export default function VerificationPage() {
         </>}
         {state.kind === 'onboarding' && <>
           <h1>Привязка Telegram</h1>
-          <p>Telegram не привязан. Привяжите аккаунт и войдите повторно для подтверждения.</p>
-          <button className="primary" disabled={busy} onClick={link}>
-            {import.meta.env.DEV && Bot ? 'Имитировать привязку Telegram' : 'Привязать Telegram'}
-          </button>
+          <TelegramBinding />
+          {binding.kind === 'linked' && <p>Войдите повторно, чтобы подтвердить вход.</p>}
         </>}
-        <button disabled={busy} onClick={logout}>Отменить вход</button>
+        {logoutError && <p role="alert">{logoutError}</p>}
+        <button disabled={busy} onClick={logout}>
+          {binding.kind === 'linked' ? 'Перейти ко входу' : 'Отменить вход'}
+        </button>
       </section>
     </main>
   )

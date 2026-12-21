@@ -1,5 +1,5 @@
 import { createContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import type { AuthService, AuthState, Credentials } from '../api/auth'
+import type { AuthService, AuthState, Binding, Credentials, Profile } from '../api/auth'
 
 const mock = import.meta.env.DEV && import.meta.env.VITE_MOCK_AUTH === 'true'
   ? await import('../mocks/auth') : undefined
@@ -8,6 +8,47 @@ function useSession(service?: AuthService) {
   const [state, setState] = useState<AuthState>({ kind: 'guest' })
   const [busy, setBusy] = useState(false)
   const generation = useRef(0)
+  const [profile, setProfile] = useState<Profile>()
+  const [profileError, setProfileError] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const [binding, setBinding] = useState<Binding>({ kind: 'unlinked' })
+  const [logoutError, setLogoutError] = useState('')
+
+  useEffect(() => {
+    if (!service || state.kind !== 'session') return
+    const controller = new AbortController()
+    setProfileError(false)
+    service.profile(controller.signal).then(data => {
+      if (controller.signal.aborted) return
+      setProfile(data)
+      setBinding({ kind: data.telegramLinked ? 'linked' : 'unlinked' })
+    }).catch(() => {
+      if (!controller.signal.aborted) setProfileError(true)
+    })
+    return () => controller.abort()
+  }, [service, state, revision])
+
+  useEffect(() => {
+    if (binding.kind !== 'waiting') return
+    const timer = setTimeout(() => setBinding({ kind: 'expired' }), binding.expiresAt - Date.now())
+    return () => clearTimeout(timer)
+  }, [binding])
+
+  async function updateBinding(start: boolean) {
+    if (!service || busy) return
+    setBusy(true)
+    try {
+      const result = await (start ? service.startBinding() : service.checkBinding())
+      setBinding(result)
+      if (result.kind === 'linked') {
+        setProfile(previous => previous && { ...previous, telegramLinked: true })
+      }
+    } catch {
+      setBinding({ kind: 'error' })
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function run(action: (api: AuthService) => Promise<AuthState>) {
     if (!service || busy) return
@@ -54,19 +95,31 @@ function useSession(service?: AuthService) {
   }, [state, service, busy])
 
   return {
+    profile, profileError, retryProfile: () => setRevision(value => value + 1),
+    binding, BindingBot: mock?.BindingBot, logoutError,
+    startBinding: () => updateBinding(true),
+    checkBinding: () => updateBinding(false),
     state, busy, available: !!service, Bot: mock?.Bot,
     login: (data: Credentials) => run(api => api.login(data)),
     register: (data: Credentials & { displayName: string }) => run(api => api.register(data)),
     reset: () => setState({ kind: 'guest' }),
-    logout: () => run(async api => {
-      await api.logout()
-      return { kind: 'guest' }
-    }),
-    link: () => run(async api => {
-      await api.linkTelegram()
-      await api.logout()
-      return { kind: 'guest' }
-    }),
+    logout: async () => {
+      if (!service || busy) return
+      ++generation.current
+      setBusy(true)
+      setLogoutError('')
+      try {
+        await service.logout()
+        setProfile(undefined)
+        setProfileError(false)
+        setBinding({ kind: 'unlinked' })
+        setState({ kind: 'guest' })
+      } catch {
+        setLogoutError('Не удалось завершить сеанс. Попробуйте ещё раз.')
+      } finally {
+        setBusy(false)
+      }
+    },
   }
 }
 

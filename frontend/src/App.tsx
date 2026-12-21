@@ -6,7 +6,8 @@ import AuthPage from './pages/AuthPage'
 import VerificationPage from './pages/VerificationPage'
 import FilesPage from './pages/FilesPage'
 import GroupsPage from './pages/GroupsPage'
-import { AuditPage, NotFoundPage, ProfilePage } from './pages/WorkspacePages'
+import ProfilePage from './pages/ProfilePage'
+import { AuditPage, NotFoundPage } from './pages/WorkspacePages'
 
 function AuthRoutes() {
   const { state } = useAuth()

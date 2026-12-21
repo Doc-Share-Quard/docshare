@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { service, respond } from '../src/mocks/service.ts'
+import { service, respond, simulateBinding } from '../src/mocks/service.ts'
 
 const password = 'demo1234'
 const login = login => service.login({ login, password })
@@ -35,6 +35,9 @@ test('Регистрация и привязка без выдачи полно�
   assert.equal((await service.register(data)).kind, 'onboarding')
   assert.equal((await service.register(data)).kind, 'taken')
   assert.equal((await login('new')).kind, 'onboarding')
-  await service.linkTelegram()
+  await service.startBinding()
+  simulateBinding('linked')
+  assert.equal((await service.checkBinding()).kind, 'linked')
+  await service.logout()
   assert.equal((await login('new')).kind, 'challenge')
 })

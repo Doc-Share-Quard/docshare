@@ -11,7 +11,7 @@ const navigation = [
 ]
 
 export default function AppLayout() {
-  const { state, logout, busy } = useAuth()
+  const { state, logout, busy, logoutError } = useAuth()
   const admin = state.kind === "session" && state.role === "SECURITY_ADMIN"
   return (
     <div className="workspace">
@@ -28,7 +28,7 @@ export default function AppLayout() {
           Рабочее пространство
           <button disabled={busy} onClick={logout}><LogOut size={18} />Выйти</button>
         </header>
-        <main><Outlet /></main>
+        <main>{logoutError && <p role="alert">{logoutError}</p>}<Outlet /></main>
       </div>
     </div>
   )
