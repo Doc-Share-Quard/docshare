@@ -1,0 +1,36 @@
+package com.docshare.guard.auth;
+
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
+
+final class RiskEngine {
+    private static final LocalTime START = LocalTime.of(7, 0);
+    private static final LocalTime END = LocalTime.of(22, 0);
+
+    private RiskEngine() {}
+
+    static Assessment assess(boolean knownDevice, boolean knownIp, LocalTime time, int recentFailures) {
+        List<String> reasons = new ArrayList<>();
+        int score = 0;
+        if (!knownDevice) {
+            score += 40;
+            reasons.add("NEW_DEVICE");
+        }
+        if (!knownIp) {
+            score += 20;
+            reasons.add("NEW_IP");
+        }
+        if (time.isBefore(START) || !time.isBefore(END)) {
+            score += 15;
+            reasons.add("UNUSUAL_TIME");
+        }
+        if (recentFailures >= 3) {
+            score += 30;
+            reasons.add("REPEATED_FAILURES");
+        }
+        return new Assessment(score, List.copyOf(reasons));
+    }
+
+    record Assessment(int score, List<String> reasons) {}
+}
