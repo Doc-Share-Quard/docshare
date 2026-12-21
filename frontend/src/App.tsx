@@ -3,11 +3,21 @@ import { AuthProvider } from './context/AuthContext'
 import { useAuth } from './hooks/useAuth'
 import AppLayout from './layouts/AppLayout'
 import AuthPage from './pages/AuthPage'
+import VerificationPage from './pages/VerificationPage'
 import FilesPage from './pages/FilesPage'
 import { AuditPage, GroupsPage, NotFoundPage, ProfilePage } from './pages/WorkspacePages'
 
 function AuthRoutes() {
   const { state } = useAuth()
+  if (state.kind === 'challenge' || state.kind === 'onboarding') {
+    const path = state.kind === 'challenge' ? '/auth/challenge' : '/auth/telegram'
+    return (
+      <Routes>
+        <Route path={path} element={<VerificationPage />} />
+        <Route path="*" element={<Navigate to={path} replace />} />
+      </Routes>
+    )
+  }
   if (state.kind !== 'session') {
     return (
       <Routes>

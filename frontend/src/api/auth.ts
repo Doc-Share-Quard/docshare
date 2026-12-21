@@ -1,11 +1,14 @@
 // Модель состояний интерфейса. Преобразование серверных ответов будет в адаптере.
 export type Session = { kind: 'session'; role: 'USER' | 'SECURITY_ADMIN' }
-export type Failure = 'blocked' | 'invalid' | 'taken' | 'error'
-export type AuthState = Session | { kind: 'guest' | Failure }
+export type Challenge = { kind: 'challenge'; number: string; expiresAt: number }
+export type Failure = 'blocked' | 'expired' | 'denied' | 'invalid' | 'taken' | 'error'
+export type AuthState = Session | Challenge | { kind: 'guest' | 'onboarding' | Failure }
 export type Credentials = { login: string; password: string }
 
 export interface AuthService {
-  login(data: Credentials): Promise<Session | { kind: 'invalid' | 'blocked' }>
-  register(data: Credentials & { displayName: string }): Promise<{ kind: 'guest' | 'taken' }>
+  login(data: Credentials): Promise<Session | Challenge | { kind: 'invalid' | 'blocked' | 'onboarding' }>
+  register(data: Credentials & { displayName: string }): Promise<{ kind: 'onboarding' | 'taken' }>
+  poll(signal: AbortSignal): Promise<Session | { kind: 'waiting' } | { kind: 'denied' | 'expired' | 'blocked' }>
+  linkTelegram(): Promise<void>
   logout(): Promise<void>
 }

@@ -91,3 +91,6 @@ header button { display: flex; align-items: center; gap: 8px; }
 .password input { padding-right: 48px; }
 .password button { display: flex; position: absolute; bottom: 3px; right: 3px; }
 .auth [role="alert"] { color: #aa2636; }
+.number { font-size: 48px; color: var(--blue); letter-spacing: .1em; }
+.auth fieldset { border: var(--border); border-radius: 10px; min-width: 0; }
+.auth small, .auth legend { color: #675220; font-size: 14px; }

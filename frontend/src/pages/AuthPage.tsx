@@ -9,6 +9,8 @@ const errors: Record<Failure, string> = {
   invalid: 'Неверный логин или пароль.',
   taken: 'Этот логин уже занят.',
   blocked: 'Вход заблокирован. Обратитесь к администратору.',
+  denied: 'Вход отклонён в Telegram.',
+  expired: 'Время подтверждения истекло. Войдите заново.',
   error: 'Не удалось выполнить запрос. Попробуйте ещё раз.',
 }
 
@@ -39,7 +41,7 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
       <section>
         <Brand />
         <h1>{register ? 'Регистрация' : 'Вход'}</h1>
-        {auth.isMock && <small>Тестовый режим · Используйте только тестовые данные</small>}
+        {auth.Bot && <small>Тестовый режим · Используйте только тестовые данные</small>}
         {!auth.available && <p role="status">Сервис авторизации пока не подключён.</p>}
         <form onSubmit={submit} aria-busy={auth.busy}>
           <label>Логин<input required name="login" autoComplete="username" /></label>
