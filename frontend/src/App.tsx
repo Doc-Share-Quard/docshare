@@ -1,24 +1,26 @@
-const sections = [
-  { title: 'Документы и папки', description: 'работа с документами и папками' },
-  { title: 'Доступ и безопасность', description: 'управление доступом и настройки безопасности' },
-  { title: 'Профиль пользователя', description: 'данные учётной записи ' },
-]
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import AppLayout from './layouts/AppLayout'
+import AuthPage from './pages/AuthPage'
+import FilesPage from './pages/FilesPage'
+import { AuditPage, GroupsPage, NotFoundPage, ProfilePage } from './pages/WorkspacePages'
 
 export default function App() {
   return (
-    <main>
-      <header>
-        <h1>DocShare Guard</h1>
-        <p>Корпоративное пространство для документов</p>
-      </header>
-      <div className="sections">
-        {sections.map(({ title, description }) => (
-          <section key={title}>
-            <h2>{title}</h2>
-            <p>{description}</p>
-          </section>
-        ))}
-      </div>
-    </main>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Navigate to="/files" replace />} />
+        <Route path="/login" element={<AuthPage mode="login" />} />
+        <Route path="/register" element={<AuthPage mode="register" />} />
+        <Route path="/auth/challenge" element={<AuthPage mode="challenge" />} />
+        <Route element={<AppLayout />}>
+          <Route path="/files" element={<FilesPage />} />
+          <Route path="/files/:folderId" element={<FilesPage />} />
+          <Route path="/groups" element={<GroupsPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/admin/audit" element={<AuditPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
   )
 }
