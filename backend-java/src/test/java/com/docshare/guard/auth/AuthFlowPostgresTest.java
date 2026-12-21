@@ -32,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {"spring.datasource.username=docshare_app", "TELEGRAM_BOT_NAME=demo_bot"})
 @EnabledIfEnvironmentVariable(named = "DOCSHARE_TEST_DB", matches = "jdbc:postgresql://127.0.0.1:[0-9]+/docshare_auth_test")
 class AuthFlowPostgresTest {
+    private static final UUID ADMIN = UUID.randomUUID();
     private static final String SECRET = OpaqueTokens.generate();
     private static final String HEADER = "X-Telegram-Bot-Api-Secret-Token";
     private static final String ROOT = "/api/v1/folders/root";
@@ -51,6 +52,7 @@ class AuthFlowPostgresTest {
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", () -> System.getenv("DOCSHARE_TEST_DB"));
         registry.add("spring.datasource.password", () -> System.getenv("DOCSHARE_TEST_PASSWORD"));
+        registry.add("DOCSHARE_SECURITY_ADMINS", ADMIN::toString);
         registry.add("TELEGRAM_WEBHOOK_SECRET", () -> SECRET);
         // Keep the real risk calculation within normal hours for any test runner.
         int hour = OffsetDateTime.now(ZoneOffset.UTC).getHour();
@@ -75,6 +77,23 @@ class AuthFlowPostgresTest {
         return mvc.perform(request("register").content("""
                 {"username":"%s","displayName":"Test","password":"%s"}
                 """.formatted(username, password))).andExpect(status().isCreated()).andReturn().getResponse();
+    }
+
+    @Test
+    void onlyConfiguredAdminCanReadRiskEvents(@Autowired org.springframework.jdbc.core.JdbcTemplate jdbc,
+            @Autowired Sessions sessions, @Autowired com.docshare.guard.audit.SecurityEvents events) throws Exception {
+        jdbc.update("INSERT INTO app.users (id, username, display_name, password_hash) VALUES (?, ?, 'Admin', ?)",
+                ADMIN, ADMIN.toString(), new PasswordConfig().passwordEncoder().encode(password));
+        var admin = sessions.start(ADMIN);
+        events.record(ADMIN, "LOGIN_RISK", "BLOCK", "login_attempt", UUID.randomUUID(), 75,
+                new String[]{"NEW_DEVICE", "NEW_IP", "UNUSUAL_TIME"});
+        String path = "/api/v1/admin/security-events";
+        mvc.perform(get(path).param("type", "LOGIN_RISK").cookie(new Cookie(SessionController.ACCESS, admin.access())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].riskScore").value(75))
+                .andExpect(jsonPath("$[0].reasonCodes[0]").value("NEW_DEVICE"));
+        var other = UUID.fromString(json.readTree(register().getContentAsString()).get("id").asString());
+        var ordinary = new Cookie(SessionController.ACCESS, sessions.start(other).access());
+        mvc.perform(get(path).cookie(ordinary)).andExpect(status().isForbidden());
     }
 
     @Test
