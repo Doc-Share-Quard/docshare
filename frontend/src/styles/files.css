@@ -1,0 +1,84 @@
+.files-heading, .file-actions, .files-tools, .files .crumbs, .crumbs span,
+.files button, .files td a, .file-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.files-heading, .files-tools { justify-content: space-between; flex-wrap: wrap; }
+.file-actions { flex-wrap: wrap; justify-content: flex-end; }
+.files svg { flex: none; width: 19px; height: 19px; }
+.files .formats { text-align: right; font-size: 13px; margin: 8px 0 24px; }
+.files .crumbs { margin: 0; flex-wrap: wrap; gap: 6px; }
+.files .crumbs a { color: var(--blue); padding: 4px; }
+.files .crumbs a:hover { background: #e7eefb; }
+.crumbs span svg { color: #78889d; width: 15px; }
+.file-search, .files dialog input {
+  background: white;
+  padding: 10px 12px;
+  border: var(--border);
+  border-radius: 9px;
+  color: #536580;
+}
+.file-search input { border: 0; font: inherit; outline: none; width: 100%; }
+.file-search:focus-within { outline: 2px solid var(--blue); }
+.files table {
+  width: 100%;
+  margin-top: 18px;
+  background: white;
+  border: var(--border);
+  border-spacing: 0;
+  border-radius: 12px;
+  text-align: left;
+  table-layout: fixed;
+}
+.files th, .files td { padding: 10px 16px; }
+.files th { font-size: 14px; color: #536580; }
+.files th:last-child { width: 48px; }
+.files th:nth-child(2) { width: 110px; }
+.files td { border-top: var(--border); }
+.files td:nth-child(2) { font-size: 14px; color: #536580; }
+.files tbody tr:hover { background: #f7faff; }
+.files td:first-child :is(a, button) {
+  text-align: left;
+  padding: 6px 0;
+  text-decoration: none;
+  color: inherit;
+  font-weight: 500;
+}
+.files td:first-child :is(a, button):hover { color: var(--blue); }
+.files td:first-child svg { width: 23px; height: 23px; color: #5274aa; }
+.files td a svg { fill: #dfebff; }
+.object-menu { position: relative; }
+.object-menu > div {
+  position: absolute;
+  right: 16px;
+  top: 85%;
+  background: white;
+  z-index: 1;
+  box-shadow: 0 6px 25px #14294720;
+  padding: 6px;
+  border: var(--border);
+  border-radius: 10px;
+}
+.object-menu div button { width: 100%; color: inherit; }
+.files .remove, .files [role="alert"] { color: #ae2538; }
+.files [role="alert"], .files [role="status"] { margin-top: 16px; }
+.files dialog {
+  width: min(390px, 80vw);
+  border: none;
+  border-radius: 16px;
+  color: inherit;
+  padding: 26px;
+}
+.files dialog::backdrop { background: #10233c66; }
+.files dialog h2 { margin: 0; font-size: 21px; }
+.files dialog form { display: grid; gap: 20px; }
+.files dialog input { box-sizing: border-box; width: 100%; margin-top: 6px; font: inherit; color: inherit; }
+.files .danger { background: #af2436; color: white; }
+@media (max-width: 1000px) {
+  .files .formats { text-align: left; }
+  .files .file-actions { justify-content: flex-start; font-size: 14px; }
+  .files th:nth-child(2), .files td:nth-child(2) { display: none; }
+  .files th, .files td { padding: 8px; }
+  .file-search { width: 100%; }
+}
