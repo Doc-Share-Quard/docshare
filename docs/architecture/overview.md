@@ -5,7 +5,7 @@ flowchart LR
     Browser[Браузер] --> Frontend[React :5173]
     Java[Spring Boot :8080] -->|JDBC, docshare_app| App[(PostgreSQL :5432, app)]
     Go[Go :8081] -->|pgx, docshare_rebac| Authz[(PostgreSQL :5432, authz)]
-    Frontend -. будущий REST /api/v1 .-> Java
+    Frontend -->|/api/v1 через Vite| Java
     Java -->|HTTP /v1 с X-Service-Token| Go
 ```
 Java регистрирует пользователя и создаёт личный корень в общей транзакции PostgreSQL.
@@ -21,7 +21,7 @@ Java регистрирует пользователя и создаёт лич�
 
 ## Последовательность входа по уровню риска
 
-Схема показывает целевой поток. Сквозная выдача сессии через браузер ещё не подключена.
+Java проверяет пароль, вычисляет риск и завершает вход одним из трёх способов.
 
 ```mermaid
 sequenceDiagram

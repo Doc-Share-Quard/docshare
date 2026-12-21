@@ -10,8 +10,23 @@ Init-файлы выполняются официальным образом Pos
 6. `006_add_security_event_context.sql` добавляет объект события, балл риска и коды причин.
 7. `007_add_document_deletion.sql` добавляет отметку логического удаления документа.
 8. `008_add_folder_placement.sql` добавляет размещение объектов и признак личной корневой папки.
+9. `009_add_sessions.sql` создаёт сеансы и историю хэшей refresh-токенов.
+10. `010_add_telegram_binding.sql` связывает профиль с числовым ID Telegram.
+11. `011_login_attempt_reason.sql` добавляет причину попытки без изменения старых записей.
+12. `012_add_login_challenges.sql` хранит состояние MFA для конкретной попытки входа.
 
-Для существующего тома PostgreSQL примените миграции 005–008 транзакционно:
+Для тома с уже применёнными 001–008 перед запуском обновлённой Java выполните из корня проекта
+следующую команду для нужного Compose-проекта. Она не пересоздаёт том и не меняет существующие данные.
+
+```sh
+docker compose --env-file .env -f infra/docker-compose.yml exec -T postgres sh -c '
+  cd /docker-entrypoint-initdb.d &&
+  psql -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+    -f 009_add_sessions.sql -f 010_add_telegram_binding.sql \
+    -f 011_login_attempt_reason.sql -f 012_add_login_challenges.sql'
+```
+
+Для более раннего тома сначала примените недостающие миграции 005–008 транзакционно.
 
 ```sh
 docker compose --env-file .env -f infra/docker-compose.yml exec postgres sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/005_fix_owner_subject_constraint.sql -f /docker-entrypoint-initdb.d/006_add_security_event_context.sql -f /docker-entrypoint-initdb.d/007_add_document_deletion.sql -f /docker-entrypoint-initdb.d/008_add_folder_placement.sql'
