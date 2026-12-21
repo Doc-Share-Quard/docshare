@@ -14,7 +14,7 @@ export default function ProfilePage() {
     <div className="profile">
       <h1>Профиль</h1>
       {profileError ? <section>
-        <p role="alert">Не удалось загрузить профиль.</p>
+        <p role="alert">{typeof profileError === 'string' ? profileError : 'Не удалось загрузить профиль.'}</p>
         <button onClick={retryProfile} disabled={busy}>Повторить</button>
       </section> : !profile ? <section role="status">Загружаем профиль…</section> : <>
         <section className="identity">

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useDialog } from '../hooks/useDialog'
+import { useState } from 'react'
 import { Pencil, Plus, Search, UserMinus, UserPlus, UsersRound } from 'lucide-react'
 import { type Subject, uuid } from '../api/access'
 import { groupError, javaGroups, type Group, type GroupsService } from '../api/groups'
@@ -32,12 +33,7 @@ function GroupDialog({ operation, group, candidates, service, close, done }: {
   const [value, setValue] = useState(action === 'rename' ? group?.name ?? '' : member?.id ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const dialog = ref.current!
-    dialog.showModal()
-    return () => dialog.close()
-  }, [])
+  const ref = useDialog()
 
   async function submit() {
     setBusy(true)
@@ -64,11 +60,11 @@ function GroupDialog({ operation, group, candidates, service, close, done }: {
       event.preventDefault()
       if (!busy) close()
     }}>
-      <form onSubmit={event => { event.preventDefault(); submit() }}>
+      <form onSubmit={event => { event.preventDefault(); if (!busy) submit() }}>
         <h2 id="group-title">{actions[action]}</h2>
         {action !== 'create' && <p>Группа «{group?.name || group?.id}»</p>}
         {naming ? <label>Название группы
-          <input required autoFocus maxLength={120} disabled={busy} value={value}
+          <input required data-initial-focus maxLength={120} disabled={busy} value={value}
             onChange={event => setValue(event.target.value)} />
         </label> : member ? <strong>{member.name}</strong> :
           <fieldset disabled={busy}>
@@ -114,6 +110,11 @@ export default function GroupsPage() {
   const visible = groups.filter(group => matches(group, groupQuery))
   const shown = members.filter(user => matches(user, memberQuery))
 
+  function open(operation: Operation) {
+    setMessage('')
+    setOperation(operation)
+  }
+
   function select(group: Group) {
     setSelected(group)
     setMemberQuery('')
@@ -124,7 +125,7 @@ export default function GroupsPage() {
     <div className="files groups">
       <div className="files-heading">
         <h1>Группы</h1>
-        <button className="primary" onClick={() => setOperation({ action: 'create' })}><Plus />Создать группу</button>
+        <button className="primary" onClick={() => open({ action: 'create' })}><Plus />Создать группу</button>
       </div>
       {message && <p role="status">{message}</p>}
       <div className="group-columns">
@@ -149,12 +150,12 @@ export default function GroupsPage() {
           {current ? <>
             <div className="files-heading">
               <h2>{current.name || 'Выбранная группа'}</h2>
-              <button onClick={() => setOperation({ action: 'rename' })}><Pencil />Переименовать</button>
+              <button onClick={() => open({ action: 'rename' })}><Pencil />Переименовать</button>
             </div>
             <small>UUID группы — {current.id}</small>
             <div className="files-heading">
               <h3>Участники{directory && ' · ' + members.length}</h3>
-              <button disabled={candidates?.length === 0} onClick={() => setOperation({ action: 'add' })}>
+              <button disabled={candidates?.length === 0} onClick={() => open({ action: 'add' })}>
                 <UserPlus />Добавить участника
               </button>
             </div>
@@ -163,11 +164,11 @@ export default function GroupsPage() {
               {shown.map(user => <div className="member-row" key={user.id}>
                 {user.name}
                 <button className="remove" aria-label={'Исключить участника — ' + user.name}
-                  onClick={() => setOperation({ action: 'remove', member: user })}><UserMinus />Исключить</button>
+                  onClick={() => open({ action: 'remove', member: user })}><UserMinus />Исключить</button>
               </div>)}
               {!shown.length && <p>{members.length ? 'Участники не найдены.' : 'В группе пока нет участников.'}</p>}
               {!candidates?.length && <p>Все доступные пользователи уже в группе.</p>}
-            </> : <button className="remove" onClick={() => setOperation({ action: 'remove' })}>
+            </> : <button className="remove" onClick={() => open({ action: 'remove' })}>
               <UserMinus />Исключить по UUID
             </button>}
           </> : <p>Выберите или создайте группу.</p>}

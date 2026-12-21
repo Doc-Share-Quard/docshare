@@ -1,7 +1,7 @@
 // Модель состояний интерфейса. Преобразование серверных ответов будет в адаптере.
 export type Session = { kind: 'session'; role: 'USER' | 'SECURITY_ADMIN' }
 export type Challenge = { kind: 'challenge'; number: string; expiresAt: number }
-export type Failure = 'blocked' | 'expired' | 'denied' | 'invalid' | 'taken' | 'error'
+export type Failure = 'reauth' | 'limited' | 'blocked' | 'expired' | 'denied' | 'invalid' | 'taken' | 'error'
 export type AuthState = Session | Challenge | { kind: 'guest' | 'onboarding' | Failure }
 export type Credentials = { login: string; password: string }
 

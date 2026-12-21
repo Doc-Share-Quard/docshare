@@ -1,4 +1,4 @@
-import { ApiError, getJson } from './client'
+import { apiError, ApiError, getJson } from './client'
 
 export type SecurityEvent = {
   id: string
@@ -51,5 +51,5 @@ export function auditError(error: unknown) {
       case 503: return 'Журнал временно недоступен.'
     }
   }
-  return 'Не удалось загрузить журнал. Повторите запрос.'
+  return apiError(error, 'Не удалось загрузить журнал. Повторите запрос.')
 }

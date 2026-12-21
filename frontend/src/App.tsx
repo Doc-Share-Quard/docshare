@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './context/AuthContext'
 import { useAuth } from './hooks/useAuth'
 import AppLayout from './layouts/AppLayout'
@@ -41,7 +41,11 @@ export function AuthRoutes() {
         <Route path="/groups" element={<GroupsPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/admin/audit" element={state.role === 'SECURITY_ADMIN'
-          ? <AuditPage /> : <Navigate to="/files" replace />} />
+          ? <AuditPage /> : <section role="alert">
+            <h1>Доступ ограничен</h1>
+            <p>Журнал доступен только администратору безопасности.</p>
+            <Link to="/files">К файлам</Link>
+          </section>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

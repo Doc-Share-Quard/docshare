@@ -82,3 +82,14 @@
   .files th, .files td { padding: 8px; }
   .file-search { width: 100%; }
 }
+.files .object-menu > div { width: min(230px, calc(100vw - 76px)); }
+.files .object-menu button { text-align: left; }
+.files td:first-child :is(a, button), .files .crumbs span { max-width: 100%; }
+.files .file-search { min-width: 0; }
+.files dialog .file-actions { flex-wrap: wrap; }
+.files dialog p + .file-actions { margin-top: 16px; }
+@media (max-width: 480px) {
+  .files dialog { width: calc(100vw - 32px); padding: 18px; }
+  .files .file-actions { gap: 5px; }
+  .files .file-actions button { padding: 10px 7px; gap: 5px; }
+}

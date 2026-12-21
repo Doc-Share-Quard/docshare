@@ -39,7 +39,9 @@ async function save(name: string, id?: string): Promise<Group> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: groupName(name) }),
   }, [create ? 201 : 200])
-  return response.json()
+  const group: Group = await response.json()
+  if (!uuid.test(group?.id) || typeof group.name !== 'string') throw new ApiError(400)
+  return group
 }
 
 async function membership(method: 'PUT' | 'DELETE', group: string, user: string) {

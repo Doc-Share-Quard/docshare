@@ -1,5 +1,5 @@
-import { ApiError, getJson, request } from './client'
-import { fileError, type Entry } from './files'
+import { accessUnavailable, apiError, ApiError, getJson, request } from './client'
+import type { Entry } from './files'
 
 export type SubjectType = 'user' | 'group'
 export type Subject = { id: string; type: SubjectType; name: string }
@@ -32,10 +32,10 @@ export function accessError(error: unknown) {
       case 400: return 'Проверьте UUID и параметры доступа.'
       case 404: return 'Объект, пользователь или группа не найдены.'
       case 409: return 'Конфликт при изменении прав. Обновите список разрешений.'
-      case 503: return 'Не удалось проверить права доступа. Операция не выполнена'
+      case 503: return accessUnavailable
     }
   }
-  return fileError(error)
+  return apiError(error)
 }
 
 function path(item: Entry) {
@@ -50,6 +50,14 @@ async function change(method: 'PUT' | 'DELETE', item: Entry, grant: Grant) {
   await request(`${path(item)}/${relation}/${subject_type}/${subject_id}`, { method }, [204])
 }
 
+function validRow(row: AccessRow, inherited: boolean) {
+  const grant = row?.relationship
+  return grant && row.inherited === inherited && uuid.test(grant.object_id) &&
+    uuid.test(grant.subject_id) && ['user', 'group'].includes(grant.subject_type) &&
+    ['folder', 'document'].includes(grant.object_type) && ['owner', 'viewer', 'editor'].includes(grant.relation) &&
+    row.source === grant.object_type + ':' + grant.object_id
+}
+
 export const javaAccess: AccessService = {
   async view(item, userId, signal) {
     if (userId && !uuid.test(userId)) throw new ApiError(400)
@@ -57,6 +65,8 @@ export const javaAccess: AccessService = {
     const result = await getJson<AccessView>(path(item) + query, signal)
     if (result?.relationships?.object !== item.type + ':' + item.id ||
       !Array.isArray(result.relationships.direct) || !Array.isArray(result.relationships.inherited)
+      || !result.relationships.direct.every(row => validRow(row, false) && row.source === result.relationships.object)
+      || !result.relationships.inherited.every(row => validRow(row, true))
       || (userId && result.userId?.toLowerCase() !== userId.toLowerCase())
       || (userId && (['read', 'edit', 'manage'] as const).some(key =>
         typeof result.decisions?.[key]?.allowed !== 'boolean'))) throw new ApiError(503)

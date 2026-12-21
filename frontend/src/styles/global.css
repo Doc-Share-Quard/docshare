@@ -94,3 +94,15 @@ header button { display: flex; align-items: center; gap: 8px; }
 .number { font-size: 48px; color: var(--blue); letter-spacing: .1em; }
 .auth fieldset { border: var(--border); border-radius: 10px; min-width: 0; }
 .auth small, .auth legend { color: #675220; font-size: 14px; }
+
+:focus-visible { outline: 3px solid #3475de; outline-offset: 3px; }
+.workspace > div, main, .auth section, form, fieldset, label, input, select { min-width: 0; }
+button, a, h2, dialog, dd { overflow-wrap: anywhere; }
+button svg, nav svg { flex-shrink: 0; }
+dialog { box-sizing: border-box; max-width: calc(100vw - 24px); max-height: 90dvh; overflow: auto; }
+[role="alert"] { color: #a02238; }
+@media (max-width: 480px) {
+  nav a { font-size: 13px; }
+  .auth section { padding: 28px 16px; }
+  .workspace header { flex-wrap: wrap; }
+}

@@ -1,4 +1,4 @@
-import { ApiError, getJson, request } from './client'
+import { accessUnavailable, apiError, ApiError, getJson, request } from './client'
 
 export type Entry = { id: string; type: 'folder' | 'document'; name: string }
 
@@ -7,23 +7,15 @@ export interface FilesService {
   children(id: string, signal?: AbortSignal): Promise<Entry[]>
   create(parent: string, name: string): Promise<Entry>
   upload(parent: string, file: File): Promise<Entry>
-  download(id: string): Promise<Blob>
+  download(id: string, signal?: AbortSignal): Promise<Blob>
   rename(id: string, name: string): Promise<void>
   remove(entry: Entry): Promise<void>
 }
 
-const messages: Record<number, string> = {
-  401: 'Необходимо войти в систему заново.',
-  403: 'Недостаточно прав для этой операции.',
-  404: 'Объект не найден.',
-  409: 'Конфликт имён или попытка удалить непустую папку.',
-  413: 'Размер файла превышает 25 МиБ.',
-  415: 'Выберите PDF, PNG или JPEG с корректным расширением и содержимым.',
-  503: 'Сервис временно недоступен.',
-}
-
-export function fileError(error: unknown) {
-  return (error instanceof ApiError && messages[error.status]) || 'Не удалось выполнить запрос. Попробуйте ещё раз.'
+export function fileError(error: unknown, storage = false) {
+  if (error instanceof ApiError && error.status === 503 && !storage) return accessUnavailable
+  if (error instanceof ApiError && error.status === 409) return 'Конфликт имён или попытка удалить непустую папку.'
+  return apiError(error)
 }
 
 export async function validateFile(file: File) {
@@ -44,27 +36,40 @@ function key(id: string) {
   return id
 }
 
+function entry(value: Entry) {
+  if (!value || typeof value.name !== 'string' || !['folder', 'document'].includes(value.type)) throw new ApiError(400)
+  key(value.id)
+  return value
+}
+
 export const javaFiles: FilesService = {
-  root: signal => getJson<Entry>('folders/root', signal),
-  children: (id, signal) => getJson<Entry[]>(`folders/${key(id)}/children`, signal),
+  async root(signal) {
+    const root = entry(await getJson<Entry>('folders/root', signal))
+    if (root.type !== 'folder') throw new ApiError(400)
+    return root
+  },
+  async children(id, signal) {
+    const list = await getJson<Entry[]>(`folders/${key(id)}/children`, signal)
+    return list.map(entry)
+  },
   async create(parent, name) {
-    const response = await request(`folders/${key(parent)}/children`, { method: 'POST', ...jsonName(name) })
-    return response.json()
+    const response = await request(`folders/${key(parent)}/children`, { method: 'POST', ...jsonName(name) }, [201])
+    return entry(await response.json())
   },
   async upload(parent, file) {
     await validateFile(file)
     const body = new FormData()
     body.append('file', file)
-    const response = await request(`folders/${key(parent)}/documents`, { method: 'POST', body })
-    return response.json()
+    const response = await request(`folders/${key(parent)}/documents`, { method: 'POST', body }, [201])
+    return entry(await response.json())
   },
-  async download(id) {
-    return (await request(`documents/${key(id)}/download`)).blob()
+  async download(id, signal) {
+    return (await request(`documents/${key(id)}/download`, { signal }, [200])).blob()
   },
   async rename(id, name) {
-    await request(`documents/${key(id)}`, { method: 'PATCH', ...jsonName(name) })
+    await request(`documents/${key(id)}`, { method: 'PATCH', ...jsonName(name) }, [204])
   },
   async remove({ id, type }) {
-    await request(`${type === 'folder' ? 'folders' : 'documents'}/${key(id)}`, { method: 'DELETE' })
+    await request(`${type === 'folder' ? 'folders' : 'documents'}/${key(id)}`, { method: 'DELETE' }, [204])
   },
 }

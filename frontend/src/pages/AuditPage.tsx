@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useDialog } from '../hooks/useDialog'
+import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, RefreshCw, X } from 'lucide-react'
 import { auditError, javaAudit, type AuditQuery, type SecurityEvent } from '../api/audit'
 import { uuid } from '../api/access'
@@ -65,12 +66,7 @@ export function EventDetails({ event }: { event: SecurityEvent }) {
 }
 
 function DetailsDialog({ event, close }: { event: SecurityEvent; close: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const dialog = ref.current!
-    dialog.showModal()
-    return () => dialog.close()
-  }, [])
+  const ref = useDialog()
   return <dialog ref={ref} aria-labelledby="audit-title" onCancel={close}>
     <div className="audit-bar">
       <h2 id="audit-title">Подробности события</h2>
@@ -114,6 +110,8 @@ export default function AuditPage() {
     const { size, ...filters } = page
     service.list({ ...filters, limit: size + 1 }, controller.signal).then(events => {
       if (controller.signal.aborted) return
+      if (!Array.isArray(events) || events.some(event => !event || !uuid.test(event.id) ||
+        typeof event.createdAt !== 'string' || !Array.isArray(event.reasonCodes))) throw new Error()
       const observed = events.map(event => code(event.type)).filter(type => type !== '—')
       setTypes(previous => [...new Set([...previous, ...observed])])
       setRows(events)
@@ -152,7 +150,7 @@ export default function AuditPage() {
     </form>
     {error ? <section role="alert">{error}</section> : !rows ? <section role="status">Загружаем события…</section> : <>
       {!rows.length ? <section>За выбранный период событий нет.</section> :
-        <div className="audit-scroll">
+        <div className="audit-scroll" tabIndex={0} role="region" aria-label="Прокручиваемая таблица событий">
           <table aria-label="События безопасности">
             <thead><tr><th>Дата и время</th><th>Событие</th><th>Пользователь</th>
               <th>Объект</th><th>Результат</th><th>Риск</th></tr></thead>

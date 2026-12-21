@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useDialog } from '../hooks/useDialog'
+import { useEffect, useState } from 'react'
 import { UserRound, UsersRound, X } from 'lucide-react'
 import { accessError, uuid, type AccessRow, type AccessService, type AccessView,
   type Grant, type Subject, type SubjectType } from '../api/access'
@@ -63,10 +64,27 @@ export function SubjectPicker({ type, subjects, value, change }: {
     onChange={event => change(event.target.value.trim())} />
 }
 
+function ConfirmRevoke({ name, grant, cancel, confirm }: {
+  name: string; grant: Grant; cancel: () => void; confirm: () => void
+}) {
+  const ref = useDialog()
+  return <dialog ref={ref} aria-labelledby="revoke-title" onCancel={event => { event.stopPropagation(); event.preventDefault(); cancel() }}>
+    <h2 id="revoke-title">Отозвать прямое разрешение?</h2>
+    <p>{name} · {roles[grant.relation]}</p>
+    <p>Другие прямые и наследуемые права сохранятся.</p>
+    <div className="file-actions">
+      <button data-initial-focus onClick={cancel}>Отмена</button>
+      <button className="danger" onClick={confirm}>Отозвать</button>
+    </div>
+  </dialog>
+}
+
 export default function AccessDialog({ item, service, subjects, close, ancestors }: {
   item: Entry; ancestors: Entry[]; service: AccessService; subjects?: Subject[]; close: () => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
+  const dialog = useDialog()
+  const [pending, setPending] = useState<Grant>()
+  const [notice, setNotice] = useState('')
   const [view, setView] = useState<AccessView>()
   const [type, setType] = useState<SubjectType>('user')
   const [id, setId] = useState('')
@@ -74,12 +92,6 @@ export default function AccessDialog({ item, service, subjects, close, ancestors
   const [query, setQuery] = useState<{ userId?: string }>({})
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    const element = dialog.current!
-    element.showModal()
-    return () => element.close()
-  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -97,10 +109,13 @@ export default function AccessDialog({ item, service, subjects, close, ancestors
   }, [item, service, query])
 
   async function mutate(method: 'grant' | 'revoke', grant: Grant) {
+    if (busy) return
     setBusy(true)
+    setNotice('')
     setError('')
     try {
       await service[method](item, grant)
+      setNotice(method === 'grant' ? 'Доступ предоставлен.' : 'Прямое разрешение отозвано.')
       setQuery({ ...query })
     } catch (reason) {
       setError(accessError(reason))
@@ -109,14 +124,17 @@ export default function AccessDialog({ item, service, subjects, close, ancestors
   }
 
   return (
-    <dialog className="access" ref={dialog} aria-labelledby="access-title" onCancel={close}>
+    <dialog className="access" ref={dialog} aria-labelledby="access-title" onCancel={event => { if (busy && view) event.preventDefault(); else close() }}>
       <div className="files-heading">
         <h2 id="access-title">Управление доступом</h2>
-        <button aria-label="Закрыть" onClick={close}><X /></button>
+        <button disabled={busy && !!view} aria-label="Закрыть" onClick={close}><X /></button>
       </div>
       <p>{item.name}</p>
       {busy && <p role="status">{view ? 'Изменяем доступ…' : 'Загружаем права…'}</p>}
-      {error && <p role="alert">{error} <button disabled={busy} onClick={() => setQuery({})}>Обновить</button></p>}
+      {error && <p role="alert">{error} <button disabled={busy} onClick={() => { setNotice(''); setQuery({ ...query }) }}>Обновить список</button></p>}
+      {notice && !busy && !error && <p role="status">{notice}</p>}
+      {pending && <ConfirmRevoke grant={pending} name={subjectName(pending.subject_type, pending.subject_id, subjects)}
+        cancel={() => setPending(undefined)} confirm={() => { setPending(undefined); mutate('revoke', pending) }} />}
       {view && <>
         <h3>Предоставить доступ</h3>
         <form onSubmit={event => {
@@ -138,12 +156,12 @@ export default function AccessDialog({ item, service, subjects, close, ancestors
             {id && !uuid.test(id) && <p role="alert">Введите корректный UUID.</p>}
             <div className="file-actions">
               {type === 'user' && <button type="button" disabled={!uuid.test(id)}
-                onClick={() => setQuery({ userId: id })}>Проверить права</button>}
+                onClick={() => { setNotice(''); setQuery({ userId: id }) }}>Проверить права</button>}
               <button className="primary" disabled={!uuid.test(id)}>Предоставить доступ</button>
             </div>
           </fieldset>
         </form>
-        <Permissions ancestors={ancestors} view={view} item={item} subjects={subjects} busy={busy} revoke={grant => mutate('revoke', grant)} />
+        <Permissions ancestors={ancestors} view={view} item={item} subjects={subjects} busy={busy} revoke={setPending} />
       </>}
     </dialog>
   )

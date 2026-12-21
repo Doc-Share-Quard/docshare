@@ -3,9 +3,12 @@ import { Eye, EyeOff } from 'lucide-react'
 import { Link } from 'react-router'
 import Brand from '../components/Brand'
 import { useAuth } from '../hooks/useAuth'
+import { apiError, ApiError } from '../api/client'
 import type { Failure } from '../api/auth'
 
 const errors: Record<Failure, string> = {
+  reauth: apiError(new ApiError(401)),
+  limited: 'Слишком много попыток входа. Попробуйте позже.',
   invalid: 'Неверный логин или пароль.',
   taken: 'Этот логин уже занят.',
   blocked: 'Вход заблокирован. Обратитесь к администратору.',
@@ -19,10 +22,11 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
   const [visible, setVisible] = useState(false)
   const [validation, setValidation] = useState('')
   const kind = auth.state.kind
-  const message = validation || (kind in errors ? errors[kind as Failure] : '')
+  const message = auth.busy ? '' : validation || (kind === 'error' && auth.authError) || (kind in errors ? errors[kind as Failure] : '')
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (auth.busy || !auth.available) return
     const form = new FormData(event.currentTarget)
     const login = String(form.get('login')).trim()
     const password = String(form.get('password'))

@@ -35,6 +35,9 @@ function Directory({ folderId, service, access, subjects }: {
   const [action, setAction] = useState<Action>()
   const [sharing, setSharing] = useState<Entry>()
   const [menu, setMenu] = useState('')
+  const [notice, setNotice] = useState('')
+  const downloadRequest = useRef<AbortController | null>(null)
+  useEffect(() => () => downloadRequest.current?.abort(), [])
   const picker = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -46,6 +49,7 @@ function Directory({ folderId, service, access, subjects }: {
       setFolder('')
       try {
         const id = folderId ?? (await service.root(signal)).id
+        if (signal.aborted) return
         const entries = await service.children(id, signal)
         if (!signal.aborted) {
           setItems(entries)
@@ -67,7 +71,10 @@ function Directory({ folderId, service, access, subjects }: {
       if (!(event.target as Element).closest('.object-menu')) setMenu('')
     }
     function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape') setMenu('')
+      if (event.key === 'Escape') {
+        document.querySelector<HTMLButtonElement>('.object-menu [aria-expanded="true"]')?.focus()
+        setMenu('')
+      }
     }
     document.addEventListener('pointerdown', outside)
     document.addEventListener('keydown', escape)
@@ -80,22 +87,27 @@ function Directory({ folderId, service, access, subjects }: {
   function show(next?: Action) {
     setError('')
     setMenu('')
+    setNotice('')
     setAction(next)
   }
 
   async function run(operation: () => Promise<unknown>, refresh = true) {
+    if (busy) return
     setBusy(true)
+    setNotice('')
     setMenu('')
     setError('')
     try {
       await operation()
       setAction(undefined)
       if (refresh) {
+        setNotice(action?.kind === 'create' ? 'Папка создана.' : action?.kind === 'remove' ?
+          'Объект удалён.' : action?.kind === 'rename' ? 'Документ переименован.' : 'Файл загружен.')
         setQuery('')
         setRevision(value => value + 1)
       }
     } catch (reason) {
-      setError(fileError(reason))
+      setError(fileError(reason, !action))
     } finally {
       setBusy(false)
     }
@@ -103,12 +115,16 @@ function Directory({ folderId, service, access, subjects }: {
 
   function download(item: Entry) {
     run(async () => {
-      const url = URL.createObjectURL(await service.download(item.id))
+      const controller = new AbortController()
+      downloadRequest.current = controller
+      const blob = await service.download(item.id, controller.signal)
+      if (controller.signal.aborted) return
+      const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
       anchor.href = url
       anchor.download = item.name
       anchor.click()
-      setTimeout(() => URL.revokeObjectURL(url), 30000)
+      setTimeout(() => URL.revokeObjectURL(url), 0)
     }, false)
   }
 
@@ -149,7 +165,8 @@ function Directory({ folderId, service, access, subjects }: {
           placeholder="Поиск в папке" value={query} onChange={event => setQuery(event.target.value)} /></label>
       </div>
       {error && !action && <p role="alert">{error}
-        {!folder && <button onClick={() => setRevision(value => value + 1)}>Повторить</button>}</p>}
+        {!folder && <button onClick={() => { setError(''); setLoading(true); setRevision(value => value + 1) }}>Повторить</button>}</p>}
+      {notice && !busy && !loading && !error && <p role="status">{notice}</p>}
       {busy && !action && <p role="status">Выполняем операцию…</p>}
       {loading ? <section role="status">Загружаем файлы…</section> : folder && (
         visible.length === 0 ? <section><FolderOpen /><p>{items.length ? 'Ничего не найдено' : 'Папка пуста'}</p></section> :
@@ -160,7 +177,11 @@ function Directory({ folderId, service, access, subjects }: {
             const Icon = directory ? Folder : /\.jpe?g$|\.png$/i.test(item.name) ? FileImage : FileText
             return (
               <tr key={item.id} onContextMenu={event => {
-                if (!disabled) { event.preventDefault(); setMenu(item.id) }
+                if (!disabled) {
+                  event.preventDefault()
+                  event.currentTarget.querySelector<HTMLButtonElement>('.object-menu > button')?.focus()
+                  setMenu(item.id)
+                }
               }}>
                 <td>{directory
                   ? <Link to={'/files/' + item.id} state={{ trail: [...trail, item] }}><Icon />{item.name}</Link>
@@ -169,7 +190,9 @@ function Directory({ folderId, service, access, subjects }: {
                 <td className="object-menu">
                   <button disabled={busy} aria-label={'Действия для ' + item.name} aria-expanded={menu === item.id}
                     onClick={() => setMenu(menu === item.id ? '' : item.id)}><Ellipsis /></button>
-                  {menu === item.id && <div>
+                  {menu === item.id && <div onClickCapture={event => {
+                    event.currentTarget.parentElement?.querySelector('button')?.focus()
+                  }}>
                     {!directory && <>
                       <button onClick={() => download(item)}><Download />Скачать</button>
                       <button onClick={() => show({ kind: 'rename', item })}><Pencil />Переименовать</button>

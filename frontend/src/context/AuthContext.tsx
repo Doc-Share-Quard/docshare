@@ -1,4 +1,5 @@
-import { createContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { apiError, ApiError, watchSession } from '../api/client'
 import type { AuthService, AuthState, Binding, Credentials, Profile } from '../api/auth'
 
 const mock = import.meta.env.DEV && import.meta.env.VITE_MOCK_AUTH === 'true'
@@ -9,21 +10,37 @@ function useSession(service?: AuthService) {
   const [busy, setBusy] = useState(false)
   const generation = useRef(0)
   const [profile, setProfile] = useState<Profile>()
-  const [profileError, setProfileError] = useState(false)
+  const [profileError, setProfileError] = useState('')
   const [revision, setRevision] = useState(0)
   const [binding, setBinding] = useState<Binding>({ kind: 'unlinked' })
+  const [authError, setAuthError] = useState('')
   const [logoutError, setLogoutError] = useState('')
+
+  function endSession(kind: 'guest' | 'reauth') {
+    ++generation.current
+    setBusy(false)
+    setAuthError('')
+    setProfile(undefined)
+    setProfileError('')
+    setBinding({ kind: 'unlinked' })
+    setLogoutError('')
+    setState({ kind })
+  }
+
+  useLayoutEffect(() => {
+    if (state.kind === 'session') return watchSession(() => endSession('reauth'))
+  }, [state])
 
   useEffect(() => {
     if (!service || state.kind !== 'session') return
     const controller = new AbortController()
-    setProfileError(false)
+    setProfileError('')
     service.profile(controller.signal).then(data => {
       if (controller.signal.aborted) return
       setProfile(data)
       setBinding({ kind: data.telegramLinked ? 'linked' : 'unlinked' })
-    }).catch(() => {
-      if (!controller.signal.aborted) setProfileError(true)
+    }).catch(reason => {
+      if (!controller.signal.aborted) setProfileError(apiError(reason, 'Не удалось загрузить профиль.'))
     })
     return () => controller.abort()
   }, [service, state, revision])
@@ -36,29 +53,35 @@ function useSession(service?: AuthService) {
 
   async function updateBinding(start: boolean) {
     if (!service || busy) return
+    const id = generation.current
     setBusy(true)
     try {
       const result = await (start ? service.startBinding() : service.checkBinding())
+      if (id !== generation.current) return
       setBinding(result)
       if (result.kind === 'linked') {
         setProfile(previous => previous && { ...previous, telegramLinked: true })
       }
     } catch {
-      setBinding({ kind: 'error' })
+      if (id === generation.current) setBinding({ kind: 'error' })
     } finally {
-      setBusy(false)
+      if (id === generation.current) setBusy(false)
     }
   }
 
   async function run(action: (api: AuthService) => Promise<AuthState>) {
     if (!service || busy) return
     const id = ++generation.current
+    setAuthError('')
     setBusy(true)
     try {
       const next = await action(service)
       if (id === generation.current) setState(next)
-    } catch {
-      if (id === generation.current) setState({ kind: 'error' })
+    } catch (reason) {
+      if (id !== generation.current) return
+      // Неверные учётные данные определяет адаптер входа, а не произвольный HTTP 401.
+      if (reason instanceof ApiError && reason.status !== 401) setAuthError(apiError(reason))
+      setState({ kind: reason instanceof ApiError && reason.status === 429 ? 'limited' : 'error' })
     } finally {
       if (id === generation.current) setBusy(false)
     }
@@ -81,8 +104,8 @@ function useSession(service?: AuthService) {
       try {
         const result = await service.poll(controller.signal)
         if (result.kind !== 'waiting') finish(result)
-      } catch {
-        finish({ kind: 'error' })
+      } catch (reason) {
+        finish({ kind: reason instanceof ApiError && reason.status === 429 ? 'limited' : 'error' })
       } finally {
         polling = false
       }
@@ -95,29 +118,26 @@ function useSession(service?: AuthService) {
   }, [state, service, busy])
 
   return {
-    profile, profileError, retryProfile: () => setRevision(value => value + 1),
+    authError, profile, profileError, retryProfile: () => setRevision(value => value + 1),
     binding, BindingBot: mock?.BindingBot, logoutError,
     startBinding: () => updateBinding(true),
     checkBinding: () => updateBinding(false),
     state, busy, available: !!service, Bot: mock?.Bot,
     login: (data: Credentials) => run(api => api.login(data)),
     register: (data: Credentials & { displayName: string }) => run(api => api.register(data)),
-    reset: () => setState({ kind: 'guest' }),
+    reset: () => { setAuthError(''); setState({ kind: 'guest' }) },
     logout: async () => {
       if (!service || busy) return
-      ++generation.current
+      const id = ++generation.current
       setBusy(true)
       setLogoutError('')
       try {
         await service.logout()
-        setProfile(undefined)
-        setProfileError(false)
-        setBinding({ kind: 'unlinked' })
-        setState({ kind: 'guest' })
-      } catch {
-        setLogoutError('Не удалось завершить сеанс. Попробуйте ещё раз.')
+        if (generation.current === id) endSession('guest')
+      } catch (reason) {
+        if (generation.current === id) setLogoutError(apiError(reason, 'Не удалось завершить сеанс. Попробуйте ещё раз.'))
       } finally {
-        setBusy(false)
+        if (id === generation.current) setBusy(false)
       }
     },
   }
