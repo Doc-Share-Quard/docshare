@@ -14,14 +14,16 @@ public class AccessGuard {
     }
 
     public void require(UUID userId, String permission, RebacClient.Reference object) {
-        final boolean allowed;
+        if (!permits(userId, permission, object)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+        }
+    }
+
+    public boolean permits(UUID userId, String permission, RebacClient.Reference object) {
         try {
-            allowed = rebac.check(userId, permission, object);
+            return rebac.check(userId, permission, object);
         } catch (RebacUnavailableException unavailable) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Access check unavailable");
-        }
-        if (!allowed) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
         }
     }
 }

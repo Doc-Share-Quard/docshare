@@ -38,6 +38,7 @@ services:
       REBAC_SERVICE_TOKEN: ${REBAC_SERVICE_TOKEN:-}
       REBAC_TIMEOUT: ${REBAC_TIMEOUT:-1500ms}
       DOCSHARE_STORAGE_DIR: /var/lib/docshare/files
+      DOCSHARE_UPLOAD_TYPES: ${DOCSHARE_UPLOAD_TYPES:-application/pdf,image/png,image/jpeg}
     ports:
       - "127.0.0.1:${JAVA_PORT:-8080}:8080"
     volumes:

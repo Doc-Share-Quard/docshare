@@ -87,7 +87,24 @@ docker compose --env-file .env -f infra/docker-compose.yml down -v
 
 В каталоге `backend-java` запустите `./mvnw -Dtest=RebacClientTest test` (в Windows — `.\mvnw.cmd -Dtest=RebacClientTest test`). Тесты поднимают локальный HTTP-сервер и проверяют JSON и служебный заголовок, разрешение, отказ, ошибку и тайм-аут. После слияния с реализацией Go повторите эти сценарии на стенде.
 
-Для маршрутов документов и групп Java ожидает UUID пользователя в серверном `Principal`. Журнал доступен с ролью `SECURITY_ADMIN`. При интеграции с модулем входа эти данные должен передавать серверный механизм аутентификации. SQL-изменения для существующей БД описаны в `database/README.md`.
+Для маршрутов документов и групп Java ожидает UUID пользователя в серверном `Principal`. Журнал доступен с ролью `SECURITY_ADMIN`. При интеграции с модулем входа эти данные должен передавать серверный механизм аутентификации. После сохранения пользователя регистрация должна вызвать `FolderService.createPersonalRoot`. SQL-изменения для существующей БД описаны в `database/README.md`.
+
+## Операции с папками и документами
+
+| Метод и путь | Действие |
+|---|---|
+| `GET /api/v1/folders/root` | Получить личную корневую папку |
+| `GET /api/v1/folders/{id}/children` | Показать элементы, для которых Go разрешил чтение |
+| `POST /api/v1/folders/{id}/children` | Создать папку из JSON с полем `name` |
+| `POST /api/v1/folders/{id}/documents` | Загрузить multipart-поле `file` размером до 25 МиБ |
+| `DELETE /api/v1/folders/{id}` | Удалить пустую вложенную папку |
+| `GET /api/v1/documents/{id}/download` | Скачать содержимое |
+| `PATCH /api/v1/documents/{id}` | Переименовать документ |
+| `DELETE /api/v1/documents/{id}` | Пометить документ удалённым |
+| `PUT /api/v1/objects/{type}/{id}/access/{relation}/{subjectType}/{subjectId}` | Выдать viewer или editor пользователю или группе |
+| `DELETE /api/v1/objects/{type}/{id}/access/{relation}/{subjectType}/{subjectId}` | Отозвать конкретное право |
+
+Разрешённые форматы загрузки задаёт `DOCSHARE_UPLOAD_TYPES`. По умолчанию принимаются PDF, PNG и JPEG по расширению и сигнатуре. Приложение хранит размещение объектов для списка и проверки пустой папки. Все решения о доступе вычисляет Go по своему графу отношений.
 
 ## Команда
 

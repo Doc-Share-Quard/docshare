@@ -16,6 +16,10 @@ spring:
   jdbc:
     template:
       query-timeout: 1s
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 26MB
   jpa:
     hibernate:
       ddl-auto: none
@@ -38,3 +42,4 @@ docshare:
     timeout: ${REBAC_TIMEOUT:1500ms}
   storage:
     directory: ${DOCSHARE_STORAGE_DIR:./data/files}
+    allowed-types: ${DOCSHARE_UPLOAD_TYPES:application/pdf,image/png,image/jpeg}
