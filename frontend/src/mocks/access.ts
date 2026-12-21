@@ -1,16 +1,10 @@
 import { ApiError } from '../api/client'
-import type { AccessRow, AccessService, Grant, Subject } from '../api/access'
+import type { AccessRow, AccessService, Grant } from '../api/access'
+import type { Directory } from './groups'
 import type { Entry } from '../api/files'
 
-export const subjects: Subject[] = [
-  { type: 'user', id: '00000000-0000-4000-8000-000000000001', name: 'Владелец (user)' },
-  { type: 'user', id: '00000000-0000-4000-8000-000000000002', name: 'Анна Волкова' },
-  { type: 'user', id: '00000000-0000-4000-8000-000000000003', name: 'Илья Орлов' },
-  { type: 'group', id: '00000000-0000-4000-8000-000000000101', name: 'Проектный отдел' },
-  { type: 'group', id: '00000000-0000-4000-8000-000000000102', name: 'Бухгалтерия' },
-]
-
-export function createAccess(parents: Map<string, Entry>, project: Entry) {
+export function createAccess(parents: Map<string, Entry>, project: Entry, directory: Directory) {
+  const { subjects, hasMember } = directory
   const owner = subjects[0].id
   const grants = new Map<string, Grant[]>([[project.id, [
     { subject_id: subjects[3].id, subject_type: 'group', relation: 'viewer' },
@@ -46,7 +40,9 @@ export function createAccess(parents: Map<string, Entry>, project: Entry) {
       for (let parent = parents.get(item.id); parent; parent = parents.get(parent.id)) {
         inherited.push(...rows(parent))
       }
-      const matches = [...direct, ...inherited].filter(row => row.relationship.subject_id === userId)
+      const matches = [...direct, ...inherited].filter(({ relationship: grant }) =>
+        grant.subject_type === 'user' ? grant.subject_id === userId :
+          !!userId && hasMember(grant.subject_id, userId))
       return {
         relationships: { object: item.type + ':' + item.id, direct, inherited },
         userId: userId ?? null,

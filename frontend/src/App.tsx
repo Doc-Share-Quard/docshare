@@ -5,7 +5,8 @@ import AppLayout from './layouts/AppLayout'
 import AuthPage from './pages/AuthPage'
 import VerificationPage from './pages/VerificationPage'
 import FilesPage from './pages/FilesPage'
-import { AuditPage, GroupsPage, NotFoundPage, ProfilePage } from './pages/WorkspacePages'
+import GroupsPage from './pages/GroupsPage'
+import { AuditPage, NotFoundPage, ProfilePage } from './pages/WorkspacePages'
 
 function AuthRoutes() {
   const { state } = useAuth()

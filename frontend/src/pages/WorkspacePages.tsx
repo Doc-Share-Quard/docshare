@@ -1,14 +1,6 @@
-import { ClipboardList, FileQuestion, UserRound, UsersRound } from 'lucide-react'
+import { ClipboardList, FileQuestion, UserRound } from 'lucide-react'
 import { Link } from 'react-router'
 import Placeholder from '../components/Placeholder'
-
-export function GroupsPage() {
-  return (
-    <Placeholder title="Группы" icon={UsersRound}>
-      <p>Здесь появятся группы и списки их участников.</p>
-    </Placeholder>
-  )
-}
 
 export function ProfilePage() {
   return (

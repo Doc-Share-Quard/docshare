@@ -1,14 +1,16 @@
-import { createAccess, subjects } from './access'
+import { mockGroups, type Directory } from './groups'
+import { createAccess } from './access'
 import type { AccessService } from '../api/access'
 import { ApiError } from '../api/client'
 import { validateFile, type Entry, type FilesService } from '../api/files'
 
-type MockFiles = FilesService & { access: AccessService; subjects: typeof subjects }
+type MockFiles = FilesService & { access: AccessService; subjects: Directory['subjects'] }
 const sessions = new WeakMap<object, MockFiles>()
 
 export function mockFiles(session: object): MockFiles {
   const existing = sessions.get(session)
   if (existing) return existing
+  const directory = mockGroups(session)
   const root: Entry = { id: crypto.randomUUID(), name: 'Мои файлы', type: 'folder' }
   const parents = new Map<string, Entry>()
   const folders = new Map<string, Entry[]>([[root.id, []]])
@@ -48,7 +50,7 @@ export function mockFiles(session: object): MockFiles {
   add(archive.id, 'Миниатюра.png', png)
 
   const service: MockFiles = {
-    access: createAccess(parents, project), subjects,
+    access: createAccess(parents, project, directory), subjects: directory.subjects,
     async root() { return { ...root } },
     async children(id, signal) {
       await new Promise(resolve => setTimeout(resolve, 180))
