@@ -32,5 +32,14 @@ final class RiskEngine {
         return new Assessment(score, List.copyOf(reasons));
     }
 
-    record Assessment(int score, List<String> reasons) {}
+    enum Decision { ALLOW, CHALLENGE, BLOCK }
+
+    record Assessment(int score, List<String> reasons) {
+        Decision decision() {
+            if (score >= 70) {
+                return Decision.BLOCK;
+            }
+            return score >= 30 ? Decision.CHALLENGE : Decision.ALLOW;
+        }
+    }
 }

@@ -8,6 +8,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RiskEngineTest {
     @Test
+    void classifiesDecisionBoundaries() {
+        assertEquals(RiskEngine.Decision.ALLOW, new RiskEngine.Assessment(29, List.of()).decision());
+        assertEquals(RiskEngine.Decision.CHALLENGE, new RiskEngine.Assessment(30, List.of()).decision());
+        assertEquals(RiskEngine.Decision.CHALLENGE, new RiskEngine.Assessment(69, List.of()).decision());
+        assertEquals(RiskEngine.Decision.BLOCK, new RiskEngine.Assessment(70, List.of()).decision());
+    }
+
+    @Test
     void countsEachFactorOnce() {
         var risk = RiskEngine.assess(false, false, LocalTime.MIDNIGHT, 9);
         assertEquals(105, risk.score());
