@@ -64,6 +64,15 @@ jobs:
           docker compose --env-file .env.example -f infra/docker-compose.yml logs --no-color rebac-go \
             | grep -F '"reason":"CYCLE_DETECTED"'
 
+      - name: Check Java API with the real Go service
+        run: docker compose --env-file .env.example -f infra/docker-compose.yml --profile acceptance run --rm --build api-acceptance
+
+      - name: Check that Java blocks access when Go is stopped
+        shell: bash
+        run: |
+          docker compose --env-file .env.example -f infra/docker-compose.yml stop rebac-go
+          docker compose --env-file .env.example -f infra/docker-compose.yml --profile acceptance run --rm -e DOCSHARE_TEST_GO_STATE=stopped api-acceptance
+
       - name: Show logs on failure
         if: failure()
         run: docker compose --env-file .env.example -f infra/docker-compose.yml logs --no-color --tail 150

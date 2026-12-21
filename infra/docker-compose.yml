@@ -120,6 +120,26 @@ services:
     networks:
       - docshare-network
 
+  api-acceptance:
+    profiles: [acceptance]
+    build:
+      context: ../backend-java
+      dockerfile: Dockerfile
+      target: build
+    entrypoint: ["mvn", "-o", "-B", "-ntp", "-Dtest=ComposeApiAcceptanceTest", "test"]
+    environment:
+      DOCSHARE_COMPOSE_TEST: "true"
+      DOCSHARE_TEST_GO_STATE: available
+      APP_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-docshare_guard}?currentSchema=app
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+      REBAC_BASE_URL: http://rebac-go:8081
+      REBAC_SERVICE_TOKEN: ${REBAC_SERVICE_TOKEN:?Set REBAC_SERVICE_TOKEN in .env}
+      DOCSHARE_STORAGE_DIR: /var/lib/docshare/files
+    volumes:
+      - docshare_files:/var/lib/docshare/files:ro
+    networks:
+      - docshare-network
+
 networks:
   docshare-network:
     driver: bridge
