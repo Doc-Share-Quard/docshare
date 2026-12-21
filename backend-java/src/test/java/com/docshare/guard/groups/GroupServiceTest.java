@@ -1,5 +1,6 @@
 package com.docshare.guard.groups;
 
+import com.docshare.guard.audit.SecurityEvents;
 import com.docshare.guard.rebac.RebacClient;
 import com.docshare.guard.rebac.RebacClient.Reference;
 import com.docshare.guard.rebac.RebacClient.Relationship;
@@ -20,7 +21,8 @@ class GroupServiceTest {
     private final UUID member = UUID.randomUUID();
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final RebacClient rebac = mock(RebacClient.class);
-    private final GroupService groups = new GroupService(jdbc, rebac);
+    private final SecurityEvents events = mock(SecurityEvents.class);
+    private final GroupService groups = new GroupService(jdbc, rebac, events);
 
     @Test
     void onlyGroupOwnerCanChangeMembership() {
@@ -37,6 +39,8 @@ class GroupServiceTest {
         when(jdbc.queryForObject(contains("app.groups"), eq(Boolean.class), eq(group), eq(user)))
                 .thenReturn(true);
         groups.removeMember(user, group, member);
+        verify(events).relationship(user, "MEMBER_REMOVED", new Relationship(
+                new Reference("group", group), "member", new Reference("user", member)));
         verify(rebac).removeRelationship(new Relationship(
                 new Reference("group", group), "member", new Reference("user", member)));
     }

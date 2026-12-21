@@ -1,5 +1,6 @@
 package com.docshare.guard.documents;
 
+import com.docshare.guard.audit.SecurityEvents;
 import com.docshare.guard.auth.AuthenticatedUser;
 import com.docshare.guard.rebac.AccessGuard;
 import com.docshare.guard.rebac.RebacClient;
@@ -32,7 +33,10 @@ public class ObjectAccessController {
     private final RebacClient rebac;
     private final JdbcTemplate jdbc;
 
-    public ObjectAccessController(AccessGuard access, RebacClient rebac, JdbcTemplate jdbc) {
+    private final SecurityEvents events;
+
+    public ObjectAccessController(AccessGuard access, RebacClient rebac, JdbcTemplate jdbc, SecurityEvents events) {
+        this.events = events;
         this.access = access;
         this.rebac = rebac;
         this.jdbc = jdbc;
@@ -69,6 +73,7 @@ public class ObjectAccessController {
         }
         try {
             rebac.addRelationship(tuple);
+            events.relationship(AuthenticatedUser.id(principal), "ACCESS_GRANTED", tuple);
         } catch (RebacUnavailableException unavailable) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Access change unavailable");
         }
@@ -81,6 +86,7 @@ public class ObjectAccessController {
         Relationship tuple = checkedRelationship(principal, objectType, objectId, relation, subjectType, subjectId);
         try {
             rebac.removeRelationship(tuple);
+            events.relationship(AuthenticatedUser.id(principal), "ACCESS_REVOKED", tuple);
         } catch (RebacUnavailableException unavailable) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Access change unavailable");
         }

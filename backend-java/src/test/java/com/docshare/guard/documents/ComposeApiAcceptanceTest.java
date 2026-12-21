@@ -1,5 +1,6 @@
 package com.docshare.guard.documents;
 
+import com.docshare.guard.audit.SecurityEvents;
 import com.docshare.guard.audit.SecurityEventController;
 import com.docshare.guard.groups.GroupController;
 import com.docshare.guard.groups.GroupService;
@@ -64,8 +65,9 @@ class ComposeApiAcceptanceTest {
         var rebac = new RebacClient(JsonMapper.builder().build(),
                 URI.create(System.getenv("REBAC_BASE_URL")), System.getenv("REBAC_SERVICE_TOKEN"), "2s");
         mvc = MockMvcBuilders.standaloneSetup(
-                new DocumentController(new DocumentService(jdbc, new AccessGuard(rebac), new FileStorage(storage))),
-                new GroupController(new GroupService(jdbc, rebac)),
+                new DocumentController(new DocumentService(jdbc,
+                        new AccessGuard(rebac, new SecurityEvents(jdbc)), new FileStorage(storage))),
+                new GroupController(new GroupService(jdbc, rebac, new SecurityEvents(jdbc))),
                 new SecurityEventController(new NamedParameterJdbcTemplate(db)))
                 .build();
     }
