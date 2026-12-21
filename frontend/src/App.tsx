@@ -1,3 +1,5 @@
+import AuthPanel from './AuthPanel'
+
 const sections = [
   { title: 'Документы и папки', description: 'На следующих этапах здесь появится работа с документами и папками.' },
   { title: 'Доступ и безопасность', description: 'Управление доступом и настройки безопасности появятся на следующих этапах.' },
@@ -9,8 +11,9 @@ export default function App() {
     <main>
       <header>
         <h1>DocShare Guard</h1>
-        <p>Каркас корпоративного пространства документов</p>
+        <p>Корпоративное пространство документов</p>
       </header>
+      <AuthPanel />
       <div className="sections">
         {sections.map(({ title, description }) => (
           <section key={title}>

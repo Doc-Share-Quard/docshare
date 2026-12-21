@@ -37,6 +37,12 @@ services:
       REBAC_BASE_URL: http://rebac-go:8081
       REBAC_SERVICE_TOKEN: ${REBAC_SERVICE_TOKEN:?Set REBAC_SERVICE_TOKEN in .env}
       REBAC_TIMEOUT: ${REBAC_TIMEOUT:-1500ms}
+      DOCSHARE_JWT_KEY: ${DOCSHARE_JWT_KEY:-}
+      DOCSHARE_SECURITY_ADMINS: ${DOCSHARE_SECURITY_ADMINS:-}
+      APP_TIME_ZONE: ${APP_TIME_ZONE:-UTC}
+      TELEGRAM_BOT_NAME: ${TELEGRAM_BOT_NAME:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
       DOCSHARE_STORAGE_DIR: /var/lib/docshare/files
       DOCSHARE_UPLOAD_TYPES: ${DOCSHARE_UPLOAD_TYPES:-application/pdf,image/png,image/jpeg}
     ports:
@@ -83,6 +89,7 @@ services:
       dockerfile: Dockerfile
     environment:
       VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080/api/v1}
+      DOCSHARE_BACKEND: http://backend-java:8080
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
     networks:

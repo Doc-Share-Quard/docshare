@@ -12,3 +12,12 @@ p { margin: .6rem 0 0; color: #40565b; }
 .sections { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
 section { padding: 1.4rem; border: 1px solid #cbd9d7; border-radius: .65rem; background: #fff; }
 h2 { font-size: 1.125rem; margin: 0; }
+.auth { margin-bottom: 1rem; }
+.auth form, .auth label { display: grid; gap: .5rem; }
+.auth form { max-width: 26rem; margin-top: 1rem; gap: 1rem; }
+.auth input, .auth button { font: inherit; border: 1px solid #759b94; border-radius: .4rem; padding: .6rem; }
+.auth button { background: #176358; color: white; cursor: pointer; }
+.auth button:disabled { opacity: .6; cursor: wait; }
+.auth .secondary { color: #176358; background: transparent; margin: .75rem 0; }
+.auth strong { font-size: 2rem; color: #176358; }
+.auth [role=alert] { color: #98211b; }
