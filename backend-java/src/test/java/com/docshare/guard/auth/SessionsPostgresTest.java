@@ -36,6 +36,34 @@ class SessionsPostgresTest {
     }
 
     @Test
+    void incorrectAndLateAnswersAreTerminal() {
+        var events = new SecurityEvents(jdbc);
+        var history = new LoginAttempts(jdbc, events);
+        var challenges = new Challenges(jdbc, history, events);
+        var device = BrowserDevice.fromCookie(null);
+        long sender = java.util.concurrent.ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
+        jdbc.update("INSERT INTO app.telegram_bindings (user_id, telegram_id, expires_at) VALUES (?, ?, now())",
+                user, sender);
+        for (boolean expired : new boolean[]{true, false}) {
+            String browser = OpaqueTokens.generate();
+            UUID attempt = history.begin(user, "::1", device);
+            var challenge = challenges.create(user, attempt, sender, browser);
+            if (expired) {
+                jdbc.update("UPDATE app.login_challenges SET expires_at = now() - interval '1 second' WHERE id = ?",
+                        challenge.id());
+            }
+            int answer = expired ? challenge.number() : challenge.number() + 1;
+            tx.executeWithoutResult(status -> challenges.answer(challenge.id(), sender, answer));
+            tx.executeWithoutResult(status -> challenges.answer(challenge.id(), sender, challenge.number()));
+            assertEquals("DENIED", tx.execute(status -> challenges.consume(browser, device)).state());
+            assertEquals(expired ? "EXPIRED" : "REJECTED",
+                    jdbc.queryForObject("SELECT reason FROM app.login_attempts WHERE id = ?", String.class, attempt));
+        }
+        assertFalse(history.knownDevice(user, device));
+        assertEquals(2, history.recentFailures(user));
+    }
+
+    @Test
     void onlyInitiatingBrowserCanConsumeOnce() {
         var events = new SecurityEvents(jdbc);
         var history = new LoginAttempts(jdbc, events);
