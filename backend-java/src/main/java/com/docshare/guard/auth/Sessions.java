@@ -7,9 +7,11 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class Sessions {
@@ -27,8 +29,13 @@ class Sessions {
     @Transactional
     public Tokens start(UUID user) {
         UUID id = UUID.randomUUID();
-        jdbc.update("INSERT INTO app.sessions (id, user_id, expires_at) VALUES (?, ?, ?)",
-                id, user, OffsetDateTime.now(ZoneOffset.UTC).plus(LIFETIME));
+        int created = jdbc.update("""
+                INSERT INTO app.sessions (id, user_id, expires_at)
+                SELECT ?, id, ? FROM app.users WHERE id = ? AND status = 'ACTIVE' FOR SHARE
+                """, id, OffsetDateTime.now(ZoneOffset.UTC).plus(LIFETIME), user);
+        if (created != 1) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
         return issue(user, id);
     }
 

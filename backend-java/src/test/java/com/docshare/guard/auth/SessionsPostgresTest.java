@@ -36,6 +36,31 @@ class SessionsPostgresTest {
     }
 
     @Test
+    void onlyInitiatingBrowserCanConsumeOnce() {
+        var events = new SecurityEvents(jdbc);
+        var history = new LoginAttempts(jdbc, events);
+        var challenges = new Challenges(jdbc, history, events);
+        var device = BrowserDevice.fromCookie(null);
+        var browser = OpaqueTokens.generate();
+        long sender = java.util.concurrent.ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
+        jdbc.update("INSERT INTO app.telegram_bindings (user_id, telegram_id, expires_at) VALUES (?, ?, now())",
+                user, sender);
+        var attempt = history.begin(user, "::1", device);
+        var challenge = challenges.create(user, attempt, sender, browser);
+        var login = new LoginService(org.mockito.Mockito.mock(CredentialsService.class), history,
+                new RiskEngine(history, events, "UTC"), org.mockito.Mockito.mock(LoginPolicy.class),
+                new TelegramBindings(jdbc, events), challenges, org.mockito.Mockito.mock(TelegramSender.class), sessions, tx);
+        assertEquals("PENDING", login.poll(browser, device).state());
+        tx.executeWithoutResult(status -> challenges.answer(challenge.id(), sender, challenge.number()));
+        assertNull(login.poll(browser, BrowserDevice.fromCookie(null)).tokens());
+        assertNull(login.poll(OpaqueTokens.generate(), device).tokens());
+        var result = login.poll(browser, device);
+        assertTrue(sessions.active(access.verify(result.tokens().access())));
+        assertTrue(history.knownDevice(user, device));
+        assertNull(login.poll(browser, device).tokens());
+    }
+
+    @Test
     void onlyOwnerMayRespondAndReplayClosesChallenge() {
         var events = new SecurityEvents(jdbc);
         var history = new LoginAttempts(jdbc, events);

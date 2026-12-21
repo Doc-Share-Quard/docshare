@@ -41,6 +41,7 @@ class WebSecurity {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.GET, "/health/live", "/health/ready", "/api/v1/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
+                                "/api/v1/auth/challenge",
                                 TelegramController.LINK, TelegramController.WEBHOOK,
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
                         .anyRequest().authenticated())

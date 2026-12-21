@@ -79,5 +79,36 @@ class Challenges {
         }
     }
 
+    // Called inside the same transaction as session issuance.
+    Completion consume(String browser, BrowserDevice device) {
+        var matches = jdbc.query("""
+                SELECT c.id, a.user_id, c.attempt_id, c.telegram_id, c.control_number, c.expires_at, c.state
+                FROM app.login_challenges c JOIN app.login_attempts a ON a.id = c.attempt_id
+                JOIN app.telegram_bindings b ON b.user_id = a.user_id AND b.telegram_id = c.telegram_id
+                WHERE c.browser_hash = ? AND a.device_key_hash = encode(sha256(convert_to(?, 'UTF8')), 'hex')
+                    AND c.state IN ('PENDING','CONFIRMED') FOR UPDATE OF c
+                """, (row, i) -> new Pending(new TelegramChallenge(row.getObject(1, UUID.class),
+                row.getObject(2, UUID.class), row.getObject(3, UUID.class), row.getLong(4), row.getInt(5),
+                row.getObject(6, OffsetDateTime.class).toInstant()), row.getString(7)),
+                OpaqueTokens.hash(browser), device.key());
+        if (matches.isEmpty()) {
+            return new Completion("DENIED", null);
+        }
+        var pending = matches.getFirst();
+        var challenge = pending.challenge();
+        if (!Instant.now().isBefore(challenge.expiresAt())) {
+            close(challenge, "EXPIRED");
+            return new Completion("EXPIRED", null);
+        }
+        if ("PENDING".equals(pending.state())) {
+            return new Completion("PENDING", null);
+        }
+        jdbc.update("UPDATE app.login_challenges SET state = 'CONSUMED' WHERE id = ?", challenge.id());
+        events.record(challenge.user(), "CHALLENGE", "CONSUMED", "challenge", challenge.id());
+        return new Completion("CONFIRMED", challenge);
+    }
+
+    record Completion(String state, TelegramChallenge challenge) {}
+
     private record Pending(TelegramChallenge challenge, String state) {}
 }

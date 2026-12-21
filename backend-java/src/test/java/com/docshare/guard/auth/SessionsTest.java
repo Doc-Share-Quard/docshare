@@ -16,6 +16,7 @@ class SessionsTest {
     @Test
     void persistsOnlyHashBoundToJwtSession() {
         UUID user = UUID.randomUUID();
+        when(jdbc.update(contains("INSERT INTO app.sessions"), any(Object[].class))).thenReturn(1);
         var pair = sessions.start(user);
         var identity = access.verify(pair.access());
         assertEquals(user, identity.user());
@@ -23,6 +24,13 @@ class SessionsTest {
         verify(jdbc).update(contains("INSERT INTO app.refresh_tokens"),
                 eq(OpaqueTokens.hash(pair.refresh())), eq(identity.session()));
         assertFalse(pair.toString().contains(pair.refresh()));
+    }
+
+    @Test
+    void cannotIssueAfterAccountWasDisabled() {
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> sessions.start(UUID.randomUUID()));
+        verify(jdbc, never()).update(contains("INSERT INTO app.refresh_tokens"), any(Object[].class));
     }
 
     @Test
