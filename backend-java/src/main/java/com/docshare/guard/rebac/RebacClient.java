@@ -1,5 +1,6 @@
 package com.docshare.guard.rebac;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -47,28 +48,61 @@ public class RebacClient {
     }
 
     public boolean check(UUID userId, String permission, Reference object) {
-        HttpResponse<String> response = send("POST", "/v1/check",
-                new CheckRequest(new Reference("user", userId), permission, object), 200);
-        try {
-            JsonNode allowed = json.readTree(response.body()).path("allowed");
-            if (allowed.isBoolean()) {
-                return allowed.asBoolean();
-            }
-        } catch (JacksonException invalidJson) {
-            throw new RebacUnavailableException("Invalid ReBAC check response");
+        return checkDecision(userId, permission, object).path("allowed").asBoolean();
+    }
+
+    public JsonNode checkDecision(UUID userId, String permission, Reference object) {
+        JsonNode decision = parse(send("POST", "/v1/check",
+                new CheckRequest("user:" + userId, permission, object.typedId())));
+        if (!decision.path("allowed").isBoolean()) {
+            throw new RebacUnavailableException("ReBAC check response has no boolean decision");
         }
-        throw new RebacUnavailableException("ReBAC check response has no boolean decision");
+        return decision;
+    }
+
+    public JsonNode effectiveAccess(Reference object) {
+        JsonNode result = parse(send("GET",
+                "/v1/objects/" + object.type() + "/" + object.id() + "/effective-access", null));
+        if (!object.typedId().equals(text(result, "object"))
+                || !result.path("direct").isArray() || !result.path("inherited").isArray()) {
+            throw new RebacUnavailableException("Invalid ReBAC effective access response");
+        }
+        return result;
     }
 
     public void addRelationship(Relationship relationship) {
-        send("PUT", "/v1/relationships", relationship, 204);
+        JsonNode result = parse(send("POST", "/v1/relationships", relationship.wire()));
+        if (!"ok".equals(text(result, "status"))) {
+            throw new RebacUnavailableException("ReBAC did not confirm the relationship addition");
+        }
     }
 
     public void removeRelationship(Relationship relationship) {
-        send("DELETE", "/v1/relationships", relationship, 204);
+        JsonNode result = parse(send("DELETE", "/v1/relationships", relationship.wire()));
+        String status = text(result, "status");
+        if (!"deleted".equals(status) && !"not_found".equals(status)) {
+            throw new RebacUnavailableException("ReBAC did not confirm the relationship removal");
+        }
     }
 
-    private HttpResponse<String> send(String method, String path, Object body, int expectedStatus) {
+    private String text(JsonNode object, String field) {
+        JsonNode node = object.path(field);
+        return node.isString() ? node.asString() : "";
+    }
+
+    private JsonNode parse(HttpResponse<String> response) {
+        try {
+            JsonNode value = json.readTree(response.body());
+            if (value != null && value.isObject()) {
+                return value;
+            }
+        } catch (JacksonException invalidJson) {
+            throw new RebacUnavailableException("Invalid ReBAC JSON response");
+        }
+        throw new RebacUnavailableException("ReBAC response must be an object");
+    }
+
+    private HttpResponse<String> send(String method, String path, Object body) {
         if (token.isBlank()) {
             throw new RebacUnavailableException("ReBAC service token is missing");
         }
@@ -77,12 +111,13 @@ public class RebacClient {
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
                 .timeout(timeout)
-                .method(method, HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
                 .build();
         var exchange = http.sendAsync(request, HttpResponse.BodyHandlers.ofString());
         try {
             HttpResponse<String> response = exchange.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
-            if (response.statusCode() != expectedStatus) {
+            if (response.statusCode() != 200) {
                 throw new RebacUnavailableException("ReBAC returned HTTP " + response.statusCode());
             }
             return response;
@@ -100,9 +135,24 @@ public class RebacClient {
         }
     }
 
-    public record Reference(String type, UUID id) {}
+    public record Reference(String type, UUID id) {
+        String typedId() {
+            return type + ":" + id;
+        }
+    }
 
-    public record Relationship(Reference object, String relation, Reference subject) {}
+    public record Relationship(Reference object, String relation, Reference subject) {
+        private TupleRequest wire() {
+            return new TupleRequest(object.type(), object.id(), relation, subject.type(), subject.id());
+        }
+    }
 
-    private record CheckRequest(Reference subject, String permission, Reference object) {}
+    private record CheckRequest(String subject, String permission, String object) {}
+
+    private record TupleRequest(
+            @JsonProperty("object_type") String objectType,
+            @JsonProperty("object_id") UUID objectId,
+            String relation,
+            @JsonProperty("subject_type") String subjectType,
+            @JsonProperty("subject_id") UUID subjectId) {}
 }

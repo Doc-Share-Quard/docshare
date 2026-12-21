@@ -47,9 +47,9 @@ class RebacClientTest {
         assertEquals("POST", request.method());
         assertEquals("test-service-token", request.token());
         assertEquals(json.readTree("""
-                {"subject":{"type":"user","id":"00000000-0000-0000-0000-000000000042"},
+                {"subject":"user:00000000-0000-0000-0000-000000000042",
                  "permission":"read",
-                 "object":{"type":"document","id":"00000000-0000-0000-0000-000000000501"}}
+                 "object":"document:00000000-0000-0000-0000-000000000501"}
                 """), json.readTree(request.body()));
     }
 
@@ -105,7 +105,15 @@ class RebacClientTest {
 
     @Test
     void writesAndRevokesTheSameRelationship() {
-        respond("/v1/relationships", 204, "");
+        server.createContext("/v1/relationships", exchange -> {
+            try (exchange) {
+                capture(exchange);
+                String result = exchange.getRequestMethod().equals("POST") ? "ok" : "not_found";
+                byte[] body = ("{\"status\":\"" + result + "\"}").getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            }
+        });
         var relationship = new RebacClient.Relationship(DOCUMENT, "viewer",
                 new RebacClient.Reference("user", USER));
         RebacClient client = client();
@@ -113,10 +121,13 @@ class RebacClientTest {
         Request addition = lastRequest.get();
         client.removeRelationship(relationship);
         Request removal = lastRequest.get();
-        assertEquals("PUT", addition.method());
+        assertEquals("POST", addition.method());
         assertEquals("DELETE", removal.method());
         assertEquals(json.readTree(addition.body()), json.readTree(removal.body()));
-        assertEquals("viewer", json.readTree(removal.body()).path("relation").asString());
+        assertEquals(json.readTree("""
+                {"object_type":"document","object_id":"00000000-0000-0000-0000-000000000501",
+                 "relation":"viewer","subject_type":"user","subject_id":"00000000-0000-0000-0000-000000000042"}
+                """), json.readTree(removal.body()));
     }
 
     private void assertUnavailable(RebacClient client) {

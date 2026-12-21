@@ -7,17 +7,23 @@ import com.docshare.guard.rebac.RebacClient.Reference;
 import com.docshare.guard.rebac.RebacClient.Relationship;
 import com.docshare.guard.rebac.RebacUnavailableException;
 import java.security.Principal;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.JsonNode;
 
 @RestController
 @RequestMapping("/api/v1/objects/{objectType}/{objectId}/access")
@@ -30,6 +36,24 @@ public class ObjectAccessController {
         this.access = access;
         this.rebac = rebac;
         this.jdbc = jdbc;
+    }
+
+    @GetMapping
+    public AccessView view(Principal principal, @PathVariable String objectType, @PathVariable UUID objectId,
+            @RequestParam(required = false) UUID userId) {
+        Reference object = managedObject(AuthenticatedUser.id(principal), objectType, objectId);
+        try {
+            JsonNode relationships = rebac.effectiveAccess(object);
+            Map<String, JsonNode> decisions = new LinkedHashMap<>();
+            if (userId != null) {
+                for (String permission : List.of("read", "edit", "manage")) {
+                    decisions.put(permission, rebac.checkDecision(userId, permission, object));
+                }
+            }
+            return new AccessView(relationships, userId, decisions);
+        } catch (RebacUnavailableException unavailable) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Access view unavailable");
+        }
     }
 
     @PutMapping("/{relation}/{subjectType}/{subjectId}")
@@ -65,10 +89,17 @@ public class ObjectAccessController {
     private Relationship checkedRelationship(Principal principal, String objectType, UUID objectId,
             String relation, String subjectType, UUID subjectId) {
         UUID actor = AuthenticatedUser.id(principal);
-        if ((!objectType.equals("folder") && !objectType.equals("document"))
-                || (!relation.equals("viewer") && !relation.equals("editor"))
+        if ((!relation.equals("viewer") && !relation.equals("editor"))
                 || (!subjectType.equals("user") && !subjectType.equals("group"))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid access relationship");
+        }
+        return new Relationship(managedObject(actor, objectType, objectId), relation,
+                new Reference(subjectType, subjectId));
+    }
+
+    private Reference managedObject(UUID actor, String objectType, UUID objectId) {
+        if (!objectType.equals("folder") && !objectType.equals("document")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid access object");
         }
         Reference object = new Reference(objectType, objectId);
         access.require(actor, "manage", object);
@@ -79,6 +110,8 @@ public class ObjectAccessController {
         if (!Boolean.TRUE.equals(exists)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Object not found");
         }
-        return new Relationship(object, relation, new Reference(subjectType, subjectId));
+        return object;
     }
+
+    public record AccessView(JsonNode relationships, UUID userId, Map<String, JsonNode> decisions) {}
 }

@@ -1,6 +1,6 @@
 # DocShare Guard
 
-Корпоративное пространство документов. Эта ветка добавляет к каркасу Java-клиент ReBAC и часть серверных операций. Для демонстрации через интерфейс нужны объединённые модули входа, React и Go ReBAC.
+Корпоративное пространство документов. Эта ветка объединяет Java API для файлов, групп и журнала с Go ReBAC. Для демонстрации в веб-интерфейсе нужно подключить модуль входа и интерфейс команды.
 
 ## Стек
 
@@ -85,7 +85,9 @@ docker compose --env-file .env -f infra/docker-compose.yml down -v
 
 ## Проверка Java → Go
 
-В каталоге `backend-java` запустите `./mvnw -Dtest=RebacClientTest test` (в Windows — `.\mvnw.cmd -Dtest=RebacClientTest test`). Тесты поднимают локальный HTTP-сервер и проверяют JSON и служебный заголовок, разрешение, отказ, ошибку и тайм-аут. После слияния с реализацией Go повторите эти сценарии на стенде.
+В каталоге `backend-java` запустите `./mvnw -Dtest=RebacClientTest test` (в Windows — `.\mvnw.cmd -Dtest=RebacClientTest test`). Тесты поднимают локальный HTTP-сервер и проверяют JSON и служебный заголовок, разрешение, отказ, ошибку и тайм-аут. Тесты Go запускаются командой `go test ./...` из `rebac-go`. Для тестов Go с PostgreSQL задайте `REBAC_TEST_DATABASE_URL` на отдельную тестовую базу с применёнными SQL-файлами.
+
+[Java API](docs/contracts/java-api.md) · [Внутренний Go API](docs/contracts/rebac-api.md)
 
 Для маршрутов документов и групп Java ожидает UUID пользователя в серверном `Principal`. Журнал доступен с ролью `SECURITY_ADMIN`. При интеграции с модулем входа эти данные должен передавать серверный механизм аутентификации. После сохранения пользователя регистрация должна вызвать `FolderService.createPersonalRoot`. SQL-изменения для существующей БД описаны в `database/README.md`.
 
