@@ -1,0 +1,40 @@
+.files dialog.access { width: min(680px, 85vw); max-height: 82dvh; font-size: 15px; }
+.access h3 { margin: 22px 0 8px; font-size: 16px; }
+.access fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  margin: 0;
+}
+.files .access fieldset :is(input, select) {
+  font: inherit;
+  color: inherit;
+  background: white;
+  padding: 9px;
+  border: var(--border);
+  border-radius: 8px;
+  min-width: 0;
+  margin: 0;
+}
+.access fieldset :is(div, p) { grid-column: 1 / -1; }
+.access ul { margin: 0; padding: 0; }
+.access li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  border-bottom: var(--border);
+  padding: 12px 0;
+}
+.access li div { flex: 1 1 180px; }
+.access li span { color: var(--blue); font-size: 14px; }
+.access small { display: block; color: #536580; }
+.access .decisions { display: flex; flex-wrap: wrap; gap: 12px; background: #edf3ff; border-radius: 10px; padding: 16px; margin-top: 20px; }
+.access .decisions strong { width: 100%; }
+@media (max-width: 720px) {
+  .access fieldset { grid-template-columns: 1fr; }
+  .files dialog.access { box-sizing: border-box; width: 95vw; padding: 16px; }
+}

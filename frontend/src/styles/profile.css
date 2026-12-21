@@ -1,0 +1,36 @@
+.profile { max-width: 1080px; }
+.profile section {
+  text-align: left;
+  align-content: start;
+  justify-items: start;
+  padding: clamp(18px, 3vw, 32px);
+  gap: 14px;
+}
+.profile .identity, .profile h2, .profile button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.profile .identity { gap: 22px; }
+.profile h2 { font-size: 20px; margin: 0; }
+.profile h2 svg { color: var(--blue); }
+.profile .avatar {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  flex: none;
+  border-radius: 50%;
+  color: var(--blue);
+  background: #e6efff;
+  font-size: 25px;
+  font-weight: 600;
+}
+.profile-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 0 20px; }
+.profile-cards section { min-width: 0; }
+.profile button:not(.primary) { border: var(--border); }
+.binding { display: grid; justify-items: start; gap: 14px; min-width: 0; }
+.auth .binding { justify-items: center; }
+.binding fieldset { display: flex; flex-wrap: wrap; gap: 6px; border: var(--border); border-radius: 10px; min-width: 0; }
+.linked { color: #116348; background: #e7f6ef; border-radius: 14px; padding: 5px 12px; }
+.profile [role="alert"], .workspace main > [role="alert"] { color: #aa2636; }
