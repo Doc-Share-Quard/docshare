@@ -22,9 +22,9 @@ class LoginAttempts {
     public void failed(UUID user, String login, String ip, String reason) {
         UUID id = UUID.randomUUID();
         jdbc.update("""
-                INSERT INTO app.login_attempts (id, user_id, login_identifier_hash, source_ip, succeeded)
-                VALUES (?, ?, encode(sha256(convert_to(lower(?), 'UTF8')), 'hex'), ?::inet, false)
-                """, id, user, login, ip);
+                INSERT INTO app.login_attempts (id, user_id, login_identifier_hash, source_ip, succeeded, reason)
+                VALUES (?, ?, encode(sha256(convert_to(lower(?), 'UTF8')), 'hex'), ?::inet, false, ?)
+                """, id, user, login, ip, reason);
         events.record(user, "LOGIN", "FAILURE", "login_attempt", id, reason);
     }
 
@@ -42,26 +42,38 @@ class LoginAttempts {
                 """, Boolean.class, user, device.key()));
     }
 
-    @Transactional
-    public void succeeded(UUID user, String ip, BrowserDevice device) {
+    UUID begin(UUID user, String ip, BrowserDevice device) {
         UUID id = UUID.randomUUID();
         int rows = jdbc.update("""
                 INSERT INTO app.login_attempts
-                    (id, user_id, login_identifier_hash, source_ip, device_key_hash, succeeded)
+                    (id, user_id, login_identifier_hash, source_ip, device_key_hash, reason)
                 SELECT ?, id, encode(sha256(convert_to(lower(username), 'UTF8')), 'hex'), ?::inet,
-                       encode(sha256(convert_to(?, 'UTF8')), 'hex'), true
+                       encode(sha256(convert_to(?, 'UTF8')), 'hex'), 'PENDING'
                 FROM app.users WHERE id = ? AND status = 'ACTIVE'
                 """, id, ip, device.key(), user);
         if (rows != 1) {
             throw new IllegalStateException("Active account required");
         }
-        events.record(user, "LOGIN", "SUCCESS", "login_attempt", id);
+        return id;
+    }
+
+    @Transactional
+    public void finish(UUID user, UUID id, boolean success, String reason) {
+        int rows = jdbc.update("""
+                UPDATE app.login_attempts SET succeeded = ?, reason = ?
+                WHERE id = ? AND user_id = ? AND reason = 'PENDING'
+                """, success, reason, id, user);
+        if (rows != 1) {
+            throw new IllegalStateException("Attempt already closed");
+        }
+        events.record(user, "LOGIN", success ? "SUCCESS" : "FAILURE", "login_attempt", id, reason);
     }
 
     int recentFailures(UUID user) {
         return jdbc.queryForObject("""
                 SELECT count(*) FROM app.login_attempts
-                WHERE user_id = ? AND NOT succeeded AND attempted_at >= now() - interval '10 minutes'
+                WHERE user_id = ? AND NOT succeeded AND reason IS DISTINCT FROM 'PENDING'
+                    AND attempted_at >= now() - interval '10 minutes'
                 """, Integer.class, user);
     }
 }

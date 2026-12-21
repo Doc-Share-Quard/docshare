@@ -36,6 +36,22 @@ class SessionsPostgresTest {
     }
 
     @Test
+    void distinguishesPendingFailedAndSuccessfulHistory() {
+        var history = new LoginAttempts(jdbc, new SecurityEvents(jdbc));
+        var device = BrowserDevice.fromCookie(null);
+        UUID attempt = history.begin(user, "::1", device);
+        assertEquals(0, history.recentFailures(user));
+        assertFalse(history.knownDevice(user, device));
+        history.failed(user, user.toString(), "::1", "BAD_CREDENTIALS");
+        assertEquals(1, history.recentFailures(user));
+        assertFalse(history.knownIp(user, "::1"));
+        history.finish(user, attempt, true, "ALLOW");
+        assertTrue(history.knownDevice(user, device));
+        assertTrue(history.knownIp(user, "::1"));
+        assertThrows(IllegalStateException.class, () -> history.finish(user, attempt, true, "ALLOW"));
+    }
+
+    @Test
     void bindingTokensAreSingleUseAndNotAuthentication() {
         var bindings = new TelegramBindings(jdbc, new SecurityEvents(jdbc));
         String onboarding = OpaqueTokens.generate();

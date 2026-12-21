@@ -29,7 +29,8 @@ class LoginAttemptsTest {
         var attempts = new LoginAttempts(jdbc, events);
         attempts.failed(null, "unknown", "192.0.2.1", "BAD_CREDENTIALS");
         var id = ArgumentCaptor.forClass(UUID.class);
-        verify(jdbc).update(contains("sha256"), id.capture(), isNull(), eq("unknown"), eq("192.0.2.1"));
+        verify(jdbc).update(contains("sha256"), id.capture(), isNull(), eq("unknown"), eq("192.0.2.1"),
+                eq("BAD_CREDENTIALS"));
         verify(events).record(null, "LOGIN", "FAILURE", "login_attempt", id.getValue(), "BAD_CREDENTIALS");
     }
 }
