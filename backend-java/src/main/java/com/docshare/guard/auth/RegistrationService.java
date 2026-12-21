@@ -28,7 +28,7 @@ class RegistrationService {
     }
 
     @Transactional
-    public UUID register(String username, String email, String displayName, String password) {
+    public UUID register(String username, String email, String displayName, String password, byte[] onboardingHash) {
         String login = required(username, 80);
         String name = required(displayName, 120);
         String address = email == null ? null : required(email, 254);
@@ -47,6 +47,10 @@ class RegistrationService {
         } catch (DuplicateKeyException duplicate) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Account already exists");
         }
+        jdbc.update("""
+                INSERT INTO app.telegram_bindings (user_id, onboarding_hash, expires_at)
+                VALUES (?, ?, now() + interval '15 minutes')
+                """, id, onboardingHash);
         events.record(id, "REGISTRATION", "SUCCESS", "user", id);
         folders.createPersonalRoot(id);
         return id;

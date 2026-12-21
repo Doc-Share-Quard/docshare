@@ -22,7 +22,7 @@ class RegistrationServiceTest {
     @Test
     void createsRootAndStoresOnlyHash() {
         String input = UUID.randomUUID().toString();
-        UUID id = service.register(" user ", "a@example.org", "A", input);
+        UUID id = service.register(" user ", "a@example.org", "A", input, new byte[32]);
         verify(jdbc).update(contains("INSERT INTO app.users"), eq(id), eq("user"), eq("a@example.org"), eq("A"),
                 argThat((String hash) -> new PasswordConfig().passwordEncoder().matches(input, hash)));
         verify(folders).createPersonalRoot(id);
@@ -33,7 +33,7 @@ class RegistrationServiceTest {
     void duplicateDoesNotCreateRoot() {
         when(jdbc.update(anyString(), any(Object[].class))).thenThrow(new DuplicateKeyException("duplicate"));
         var error = assertThrows(ResponseStatusException.class,
-                () -> service.register("user", null, "A", UUID.randomUUID().toString()));
+                () -> service.register("user", null, "A", UUID.randomUUID().toString(), new byte[32]));
         assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         verifyNoInteractions(events, folders);
     }
@@ -41,9 +41,9 @@ class RegistrationServiceTest {
     @Test
     void rejectsInvalidInputBeforeWriting() {
         for (String invalid : new String[]{null, " ", "я".repeat(37)}) {
-            assertThrows(ResponseStatusException.class, () -> service.register("u", null, "A", invalid));
+            assertThrows(ResponseStatusException.class, () -> service.register("u", null, "A", invalid, new byte[32]));
         }
-        assertThrows(ResponseStatusException.class, () -> service.register("u", "invalid", "A", "test"));
+        assertThrows(ResponseStatusException.class, () -> service.register("u", "invalid", "A", "test", new byte[32]));
         verifyNoInteractions(jdbc, folders);
     }
 }

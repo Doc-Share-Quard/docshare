@@ -36,11 +36,12 @@ class WebSecurity {
         return http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(c -> c.disable())
                 .logout(c -> c.disable())
-                .csrf(c -> c.csrfTokenRepository(csrf))
+                .csrf(c -> c.csrfTokenRepository(csrf).ignoringRequestMatchers(TelegramController.WEBHOOK))
                 .exceptionHandling(e -> e.authenticationEntryPoint((req, res, ex) -> res.setStatus(401)))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.GET, "/health/live", "/health/ready", "/api/v1/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
+                                TelegramController.LINK, TelegramController.WEBHOOK,
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(new OncePerRequestFilter() {

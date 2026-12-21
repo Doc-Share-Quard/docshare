@@ -36,6 +36,23 @@ class SessionsPostgresTest {
     }
 
     @Test
+    void bindingTokensAreSingleUseAndNotAuthentication() {
+        var bindings = new TelegramBindings(jdbc, new SecurityEvents(jdbc));
+        String onboarding = OpaqueTokens.generate();
+        jdbc.update("""
+                INSERT INTO app.telegram_bindings (user_id, onboarding_hash, expires_at)
+                VALUES (?, ?, now() + interval '15 minutes')
+                """, user, OpaqueTokens.hash(onboarding));
+        String token = bindings.link(onboarding);
+        assertNull(bindings.find(user));
+        long sender = java.util.concurrent.ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
+        assertTrue(tx.execute(status -> bindings.bind(token, sender)).booleanValue());
+        assertEquals(sender, bindings.find(user));
+        assertFalse(bindings.bind(token, 1));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> bindings.link(onboarding));
+    }
+
+    @Test
     void logoutRevokesOnlyCurrentFamily() {
         var first = tx.execute(status -> sessions.start(user));
         var other = tx.execute(status -> sessions.start(user));
