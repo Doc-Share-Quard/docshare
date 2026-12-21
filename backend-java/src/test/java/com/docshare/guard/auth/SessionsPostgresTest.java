@@ -1,0 +1,57 @@
+package com.docshare.guard.auth;
+
+import com.docshare.guard.audit.SecurityEvents;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@EnabledIfEnvironmentVariable(named = "DOCSHARE_TEST_DB", matches = "jdbc:postgresql://127.0.0.1:[0-9]+/docshare_auth_test")
+class SessionsPostgresTest {
+    private final UUID user = UUID.randomUUID();
+    private final AccessTokens access = new AccessTokens("");
+    private JdbcTemplate jdbc;
+    private TransactionTemplate tx;
+    private Sessions sessions;
+
+    @BeforeEach
+    void connect() {
+        var db = new DriverManagerDataSource(System.getenv("DOCSHARE_TEST_DB"),
+                "docshare_app", System.getenv("DOCSHARE_TEST_PASSWORD"));
+        jdbc = new JdbcTemplate(db);
+        tx = new TransactionTemplate(new DataSourceTransactionManager(db));
+        sessions = new Sessions(jdbc, access, new SecurityEvents(jdbc));
+        jdbc.update("INSERT INTO app.users (id, username, display_name, password_hash) VALUES (?, ?, 'Test', ?)",
+                user, user.toString(), new PasswordConfig().passwordEncoder().encode(OpaqueTokens.generate()));
+    }
+
+    @Test
+    void concurrentReuseRevokesEvenTheWinningToken() throws Exception {
+        var initial = tx.execute(status -> sessions.start(user));
+        assertTrue(sessions.active(access.verify(initial.access())));
+        var gate = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var results = IntStream.range(0, 2).mapToObj(i -> pool.submit(() -> {
+                gate.await();
+                return tx.execute(status -> sessions.rotate(initial.refresh()));
+            })).toList();
+            gate.countDown();
+            var first = results.getFirst().get(10, TimeUnit.SECONDS);
+            var second = results.getLast().get(10, TimeUnit.SECONDS);
+            assertNotEquals(first.isPresent(), second.isPresent());
+            var winner = first.or(() -> second).orElseThrow();
+            assertFalse(sessions.active(access.verify(winner.access())));
+            assertTrue(tx.execute(status -> sessions.rotate(winner.refresh())).isEmpty());
+        }
+    }
+}
