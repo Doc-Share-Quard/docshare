@@ -1,14 +1,6 @@
-import { ClipboardList, FileQuestion } from 'lucide-react'
+import { FileQuestion } from 'lucide-react'
 import { Link } from 'react-router'
 import Placeholder from '../components/Placeholder'
-
-export function AuditPage() {
-  return (
-    <Placeholder title="Журнал аудита" icon={ClipboardList}>
-      <p>Здесь появится история событий безопасности.</p>
-    </Placeholder>
-  )
-}
 
 export function NotFoundPage() {
   return (

@@ -7,9 +7,10 @@ import VerificationPage from './pages/VerificationPage'
 import FilesPage from './pages/FilesPage'
 import GroupsPage from './pages/GroupsPage'
 import ProfilePage from './pages/ProfilePage'
-import { AuditPage, NotFoundPage } from './pages/WorkspacePages'
+import AuditPage from './pages/AuditPage'
+import { NotFoundPage } from './pages/WorkspacePages'
 
-function AuthRoutes() {
+export function AuthRoutes() {
   const { state } = useAuth()
   if (state.kind === 'challenge' || state.kind === 'onboarding') {
     const path = state.kind === 'challenge' ? '/auth/challenge' : '/auth/telegram'

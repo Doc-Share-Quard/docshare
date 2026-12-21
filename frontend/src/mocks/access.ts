@@ -1,3 +1,4 @@
+import { record } from './auditLog.ts'
 import { ApiError } from '../api/client'
 import type { AccessRow, AccessService, Grant } from '../api/access'
 import type { Directory } from './groups'
@@ -19,6 +20,7 @@ export function createAccess(parents: Map<string, Entry>, project: Entry, direct
       g.subject_id !== grant.subject_id || g.subject_type !== grant.subject_type || g.relation !== grant.relation)
     if (add) list.push({ ...grant })
     grants.set(item.id, list)
+    record(add ? 'GRANT' : 'REVOKE', { target: item })
   }
 
   const service: AccessService = {

@@ -1,3 +1,4 @@
+import { record } from './auditLog.ts'
 import { ApiError } from '../api/client'
 import { groupName, type GroupsService } from '../api/groups'
 import type { Subject } from '../api/access'
@@ -36,16 +37,24 @@ function createDirectory() {
       const group = { id: crypto.randomUUID(), name: checkName(input) }
       subjects.push({ ...group, type: 'group' })
       members.set(group.id, new Set())
+      record('GROUP_CREATE', { target: { type: 'group', id: group.id } })
       return group
     },
     async rename(id, input) {
       const group = subjects.find(s => s.type === 'group' && s.id === id)
       if (!group) throw new ApiError(404)
       group.name = checkName(input, id)
+      record('GROUP_RENAME', { target: group })
       return { id, name: group.name }
     },
-    async addMember(id, user) { roster(id, user).add(user) },
-    async removeMember(id, user) { roster(id, user).delete(user) },
+    async addMember(id, user) {
+      const ids = roster(id, user)
+      if (!ids.has(user)) record('MEMBER_ADD', { target: { type: 'group', id } })
+      ids.add(user)
+    },
+    async removeMember(id, user) {
+      if (roster(id, user).delete(user)) record('MEMBER_REMOVE', { target: { type: 'group', id } })
+    },
   }
   return { subjects, service, hasMember: (id: string, user: string) => members.get(id)?.has(user) ?? false }
 }

@@ -1,3 +1,4 @@
+import { record, setActor } from './auditLog.ts'
 import type { AuthService, Binding, Credentials, Profile } from '../api/auth'
 
 const accounts = new Map<string, { password: string; displayName: string }>()
@@ -14,6 +15,7 @@ let binding: Binding = { kind: 'unlinked' }
 let outcome: 'linked' | 'expired' | 'error' | undefined
 
 function clearSession() {
+  setActor()
   current = undefined
   binding = { kind: 'unlinked' }
   outcome = undefined
@@ -27,6 +29,8 @@ function openSession(login: string) {
     login, startedAt, lastLogin: logins.get(login), telegramLinked: bound.has(login),
     displayName: accounts.get(login)?.displayName ?? displayNames.get(login) ?? login,
   }
+  setActor(login)
+  record('LOGIN')
   logins.set(login, startedAt)
   pending = ''
   number = ''
@@ -47,6 +51,7 @@ export const service: AuthService = {
     await delay()
     if (names.includes(login) || accounts.has(login)) return { kind: 'taken' }
     clearSession()
+    record('REGISTER', { login })
     accounts.set(login, { password, displayName })
     pending = login
     return { kind: 'onboarding' }
@@ -56,14 +61,19 @@ export const service: AuthService = {
     clearSession()
     if (login === 'error') throw new Error()
     if ((names.includes(login) ? 'demo1234' : accounts.get(login)?.password) !== password) {
+      record('LOGIN_FAILED', { login: names.includes(login) || accounts.has(login) ? login : undefined })
       return { kind: 'invalid' }
     }
-    if (login === 'blocked') return { kind: 'blocked' }
+    if (login === 'blocked') {
+      record('BLOCKED', { login })
+      return { kind: 'blocked' }
+    }
     if (login === 'admin' || login === 'user') return openSession(login)
     pending = login
     if ((login === 'unlinked' || accounts.has(login)) && !bound.has(login)) {
       return { kind: 'onboarding' }
     }
+    record('CHALLENGE', { login })
     answer = 'waiting'
     number = String(10 + Math.floor(Math.random() * 90))
     return { kind: 'challenge', number, expiresAt: Date.now() + 120000 }
@@ -72,6 +82,10 @@ export const service: AuthService = {
     signal.throwIfAborted()
     if (!pending || !number) return { kind: 'expired' }
     if (pending === 'offline') throw new Error()
+    if (answer !== 'waiting') {
+      record('CHALLENGE_RESULT', { login: pending, outcome: answer === number ? 'SUCCESS' :
+        answer === 'blocked' ? 'BLOCKED' : answer === 'expired' ? 'EXPIRED' : 'DENIED' })
+    }
     if (answer === number) return openSession(pending)
     if (answer === 'waiting' || answer === 'blocked' || answer === 'expired') return { kind: answer }
     return { kind: 'denied' }
@@ -96,6 +110,7 @@ export const service: AuthService = {
     if (Date.now() >= binding.expiresAt || outcome === 'expired') binding = { kind: 'expired' }
     else if (outcome === 'error') throw new Error()
     else if (outcome === 'linked') {
+      record('TELEGRAM_LINK', { login })
       bound.add(login)
       if (current) current.telegramLinked = true
       binding = { kind: 'linked' }

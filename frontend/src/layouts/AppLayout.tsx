@@ -7,7 +7,7 @@ const navigation = [
   { to: '/files', label: 'Файлы', icon: FolderClosed },
   { to: '/groups', label: 'Группы', icon: UsersRound },
   { to: '/profile', label: 'Профиль', icon: UserRound },
-  { to: '/admin/audit', label: 'Журнал аудита', icon: ClipboardList },
+  { to: '/admin/audit', label: 'Журнал безопасности', icon: ClipboardList },
 ]
 
 export default function AppLayout() {
