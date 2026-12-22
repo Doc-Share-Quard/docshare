@@ -12,7 +12,7 @@ const navigation = [
 
 export default function AppLayout() {
   const { state, logout, busy, logoutError } = useAuth()
-  const admin = state.kind === "session" && state.role === "SECURITY_ADMIN"
+  const admin = state.kind === "session" && (state.role === 'SECURITY_ADMIN' || state.auditAllowed)
   return (
     <div className="workspace">
       <aside>

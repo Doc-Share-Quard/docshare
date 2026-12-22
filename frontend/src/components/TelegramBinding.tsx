@@ -2,7 +2,15 @@ import { useAuth } from '../hooks/useAuth'
 import Countdown from './Countdown'
 
 export default function TelegramBinding() {
-  const { binding, BindingBot, busy, startBinding, checkBinding } = useAuth()
+  const { binding, bindingError, BindingBot, busy, startBinding, checkBinding } = useAuth()
+  if (binding.kind === 'waiting' && binding.url) return (
+    <div className="binding">
+      <a href={binding.url} target="_blank" rel="noopener noreferrer">Открыть Telegram</a>
+      <p>Нажмите Start в чате с ботом. После подтверждения вернитесь сюда и войдите в систему.</p>
+      <Countdown expiresAt={binding.expiresAt} />
+      <button disabled={busy} onClick={startBinding}>Заменить одноразовую ссылку</button>
+    </div>
+  )
   if (binding.kind === 'linked') return <p className="linked" role="status">Telegram привязан</p>
   return (
     <div className="binding" aria-busy={busy}>
@@ -15,10 +23,10 @@ export default function TelegramBinding() {
       </> : <>
         {binding.kind === 'unlinked' && <p>Telegram не привязан. Подключите его для подтверждения входа.</p>}
         {binding.kind === 'expired' && <p role="alert">Срок привязки истёк. Начните заново.</p>}
-        {binding.kind === 'error' && <p role="alert">Не удалось привязать Telegram. Попробуйте ещё раз.</p>}
-        <button className="primary" disabled={busy} onClick={startBinding}>
+        {binding.kind === 'error' && <p role="alert">{bindingError || 'Не удалось привязать Telegram. Попробуйте ещё раз.'}</p>}
+        {(BindingBot || binding.kind !== 'expired') && <button className="primary" disabled={busy} onClick={startBinding}>
           {busy ? 'Подождите…' : 'Привязать Telegram'}
-        </button>
+        </button>}
       </>}
     </div>
   )

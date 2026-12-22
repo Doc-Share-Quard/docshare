@@ -1,5 +1,6 @@
 package com.docshare.guard.rebac;
 
+import com.docshare.guard.audit.SecurityEvents;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -56,10 +57,12 @@ class RebacClientTest {
     @Test
     void deniedDecisionMapsToForbidden() {
         respond("/v1/check", 200, "{\"allowed\":false}");
-        AccessGuard guard = new AccessGuard(client());
+        var events = org.mockito.Mockito.mock(SecurityEvents.class);
+        AccessGuard guard = new AccessGuard(client(), events);
         assertEquals(HttpStatus.FORBIDDEN,
                 assertThrows(ResponseStatusException.class, () -> guard.require(USER, "read", DOCUMENT))
                         .getStatusCode());
+        org.mockito.Mockito.verify(events).record(USER, "ACCESS_DENIED", "DENIED", DOCUMENT.type(), DOCUMENT.id(), "read");
     }
 
     @Test
@@ -131,7 +134,7 @@ class RebacClientTest {
     }
 
     private void assertUnavailable(RebacClient client) {
-        AccessGuard guard = new AccessGuard(client);
+        AccessGuard guard = new AccessGuard(client, org.mockito.Mockito.mock(SecurityEvents.class));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,
                 assertThrows(ResponseStatusException.class, () -> guard.require(USER, "read", DOCUMENT))
                         .getStatusCode());

@@ -8,12 +8,17 @@ function date(timestamp: number) {
 }
 
 export default function ProfilePage() {
-  const { state, profile, profileError, retryProfile, busy, logout } = useAuth()
+  const { state, profile, profileError, retryProfile, busy, logout, refresh } = useAuth()
   if (state.kind !== 'session') return null
   return (
     <div className="profile">
       <h1>Профиль</h1>
-      {profileError ? <section>
+      {state.role === null ? <section>
+        <h2><Monitor size={21} />Текущий сеанс</h2>
+        <p>Вход выполнен. Данные профиля, роль и статус Telegram пока недоступны.</p>
+        {refresh && <button disabled={busy} onClick={refresh}>Обновить сеанс</button>}
+        <button disabled={busy} onClick={logout}><LogOut size={18} />Завершить текущий сеанс</button>
+      </section> : profileError ? <section>
         <p role="alert">{typeof profileError === 'string' ? profileError : 'Не удалось загрузить профиль.'}</p>
         <button onClick={retryProfile} disabled={busy}>Повторить</button>
       </section> : !profile ? <section role="status">Загружаем профиль…</section> : <>

@@ -34,7 +34,8 @@ test('Устаревший 401 не завершает новый сеанс, з
   t.after(() => { delete globalThis.window })
   let expired = 0
   let status = 401
-  const http = t.mock.method(globalThis, 'fetch', async () => new Response('raw secret', { status }))
+  const http = t.mock.method(globalThis, 'fetch', async url => url.pathname.endsWith('/csrf')
+    ? Response.json({ header: 'X-CSRF-TOKEN', token: 'test' }) : new Response('raw secret', { status }))
   const dispose = watchSession(() => expired++)
   const stale = request('folders/root')
   dispose()
@@ -47,14 +48,15 @@ test('Устаревший 401 не завершает новый сеанс, з
   status = 401
   await assert.rejects(request('folders/root'), { status: 401 })
   assert.equal(expired, 1)
-  assert.equal(http.mock.calls.length, 3)
+  assert.equal(http.mock.calls.length, 4)
 })
 
 test('Изменение не повторяется и не считается успешным при неожиданном статусе', async t => {
   globalThis.window = { location: { origin: 'http://localhost' } }
   t.after(() => { delete globalThis.window })
-  const http = t.mock.method(globalThis, 'fetch', async () => new Response('ошибка', { status: 200 }))
+  const http = t.mock.method(globalThis, 'fetch', async url => url.pathname.endsWith('/csrf')
+    ? Response.json({ header: 'X-CSRF-TOKEN', token: 'test' }) : new Response('ошибка', { status: 200 }))
   await assert.rejects(javaFiles.rename(crypto.randomUUID(), 'new.pdf'), { status: 200 })
-  assert.equal(http.mock.calls.length, 1)
-  assert.equal(http.mock.calls[0].arguments[1].redirect, 'error')
+  assert.equal(http.mock.calls.length, 2)
+  assert.equal(http.mock.calls[1].arguments[1].redirect, 'error')
 })

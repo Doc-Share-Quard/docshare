@@ -68,6 +68,8 @@ test('Запросы Java, решения Go, пустые ответы 204 и �
   const calls = []
   let response
   t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.pathname === '/api/v1/auth/csrf') return Response.json({ header: 'X-CSRF-TOKEN', token: 'test' })
+    if (init.method) assert.equal(init.headers.get('X-CSRF-TOKEN'), 'test')
     assert.equal(init.credentials, 'include')
     assert.equal(init.body, undefined)
     calls.push([init.method ?? 'GET', url.pathname + url.search])

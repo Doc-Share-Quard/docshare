@@ -52,6 +52,8 @@ test('Java API — пути, JSON, multipart, бинарный ответ, 204 �
   const calls = []
   let response
   t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url.pathname === '/api/v1/auth/csrf') return Response.json({ header: 'X-CSRF-TOKEN', token: 'test' })
+    if (options.method) assert.equal(options.headers.get('X-CSRF-TOKEN'), 'test')
     calls.push([options.method ?? 'GET', url.pathname])
     assert.equal(options.credentials, 'include')
     return response
@@ -67,7 +69,7 @@ test('Java API — пути, JSON, multipart, бинарный ответ, 204 �
   await javaFiles.upload(id, file)
   const upload = fetch.mock.calls.at(-1).arguments[1]
   assert.equal(upload.body.get('file').name, file.name)
-  assert.equal(upload.headers, undefined)
+  assert.equal(upload.headers.has('Content-Type'), false)
   response = new Response(file)
   assert.deepEqual(await (await javaFiles.download(doc.id)).bytes(), await file.bytes())
   response = new Response(null, { status: 204 })

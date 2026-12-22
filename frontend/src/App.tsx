@@ -40,7 +40,7 @@ export function AuthRoutes() {
         <Route path="/files/:folderId" element={<FilesPage />} />
         <Route path="/groups" element={<GroupsPage />} />
         <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/admin/audit" element={state.role === 'SECURITY_ADMIN'
+        <Route path="/admin/audit" element={(state.role === 'SECURITY_ADMIN' || state.auditAllowed)
           ? <AuditPage /> : <section role="alert">
             <h1>Доступ ограничен</h1>
             <p>Журнал доступен только администратору безопасности.</p>

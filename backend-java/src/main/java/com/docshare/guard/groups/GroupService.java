@@ -1,5 +1,6 @@
 package com.docshare.guard.groups;
 
+import com.docshare.guard.audit.SecurityEvents;
 import com.docshare.guard.rebac.RebacClient;
 import com.docshare.guard.rebac.RebacClient.Reference;
 import com.docshare.guard.rebac.RebacClient.Relationship;
@@ -16,7 +17,10 @@ public class GroupService {
     private final JdbcTemplate jdbc;
     private final RebacClient rebac;
 
-    public GroupService(JdbcTemplate jdbc, RebacClient rebac) {
+    private final SecurityEvents events;
+
+    public GroupService(JdbcTemplate jdbc, RebacClient rebac, SecurityEvents events) {
+        this.events = events;
         this.jdbc = jdbc;
         this.rebac = rebac;
     }
@@ -57,6 +61,7 @@ public class GroupService {
         }
         try {
             rebac.addRelationship(membership);
+            events.relationship(actor, "MEMBER_ADDED", membership);
         } catch (RebacUnavailableException unavailable) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Group access service unavailable");
         }
@@ -66,6 +71,7 @@ public class GroupService {
         Relationship membership = membershipForOwner(actor, groupId, memberId);
         try {
             rebac.removeRelationship(membership);
+            events.relationship(actor, "MEMBER_REMOVED", membership);
         } catch (RebacUnavailableException unavailable) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Group access service unavailable");
         }

@@ -8,8 +8,18 @@ import '../styles/audit.css'
 const mock = import.meta.env.DEV && import.meta.env.VITE_MOCK_AUTH === 'true'
   ? await import('../mocks/audit') : undefined
 const service = mock?.service ?? javaAudit
-const labels: Record<string, string> = mock?.labels ?? {}
+const labels: Record<string, string> = mock?.labels ?? {
+  REGISTRATION: 'Регистрация', LOGIN: 'Вход', LOGIN_RISK: 'Оценка риска', LOGIN_BLOCKED: 'Блокировка входа',
+  TELEGRAM_BIND: 'Привязка Telegram', TELEGRAM_NOTIFICATION: 'Уведомление Telegram',
+  CHALLENGE: 'Подтверждение входа', LOGOUT: 'Выход', REFRESH_REUSE: 'Повторное использование refresh',
+  ACCESS_GRANTED: 'Выдача доступа', ACCESS_REVOKED: 'Отзыв доступа', ACCESS_DENIED: 'Отказ в доступе',
+  MEMBER_ADDED: 'Добавление участника', MEMBER_REMOVED: 'Исключение участника',
+}
 const results: Record<string, [string, string]> = {
+  ALLOW: ['Разрешено', 'success'], BLOCK: ['Блокировка', 'blocked'], CHALLENGE: ['Подтверждение', 'neutral'],
+  PENDING: ['Ожидание', 'neutral'], CONFIRMED: ['Подтверждено', 'success'], REJECTED: ['Отклонено', 'denied'],
+  RATE_LIMITED: ['Лимит попыток', 'blocked'], CONSUMED: ['Использовано', 'success'],
+  FOREIGN: ['Чужой аккаунт', 'denied'], REPLAY: ['Повтор', 'denied'],
   SUCCESS: ['Успешно', 'success'], ALLOWED: ['Разрешено', 'success'],
   DENIED: ['Отказ', 'denied'], FAILED: ['Ошибка', 'denied'], FAILURE: ['Ошибка', 'denied'],
   BLOCKED: ['Блокировка', 'blocked'], EXPIRED: ['Срок истёк', 'denied'],

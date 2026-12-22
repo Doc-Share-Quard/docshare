@@ -1,5 +1,3 @@
-const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1'
-
 export class ApiError extends Error {
   constructor(status: number) {
     super(`Ошибка запроса (HTTP ${status})`)
@@ -8,16 +6,41 @@ export class ApiError extends Error {
   readonly status: number
 }
 
+type Csrf = { header: string; token: string }
+let pendingCsrf: Promise<Csrf> | undefined
+
+async function csrf(): Promise<Csrf> {
+  const response = await fetch(new URL('/api/v1/auth/csrf', window.location.origin), {
+    credentials: 'include', cache: 'no-store', redirect: 'error',
+  })
+  if (response.status !== 200) throw new ApiError(response.status)
+  const { header, token } = await response.json()
+  if (typeof header !== 'string' || !/^X-[a-z0-9-]+$/i.test(header) ||
+      typeof token !== 'string' || !token) throw new Error('Некорректный контекст CSRF')
+  return { header, token }
+}
+
 export async function request(path: string, options: RequestInit = {}, accepted?: number[]) {
-  const url = new URL(path, new URL(base.replace(/\/+$/, '') + '/', window.location.origin))
-  // После согласования CSRF добавлять заголовок здесь для изменяющих запросов.
+  const url = new URL(path, window.location.origin + '/api/v1/')
+  if (url.origin !== window.location.origin ||
+    (!url.pathname.startsWith('/api/v1/') && !url.pathname.startsWith('/health/'))) throw new ApiError(400)
   const active = session
-  const response = await fetch(url, { ...options, credentials: 'include', redirect: 'error' })
-  if (options.signal?.aborted || (active && active !== session)) throw new DOMException('Запрос отменён', 'AbortError')
-  if (response.status === 401 && active && !path.startsWith('/health/')) active.expire()
-  if (accepted ? !accepted.includes(response.status) : !response.ok) {
-    throw new ApiError(response.status)
+  function checkActive() {
+    options.signal?.throwIfAborted()
+    if (active && active !== session) throw new DOMException('Запрос отменён', 'AbortError')
   }
+  const headers = new Headers(options.headers)
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(options.method?.toUpperCase() ?? 'GET')) {
+    pendingCsrf ??= csrf().finally(() => { pendingCsrf = undefined })
+    const { header, token } = await pendingCsrf
+    headers.set(header, token)
+  }
+  checkActive()
+  const response = await fetch(url, { ...options, headers, credentials: 'include', redirect: 'error', cache: 'no-store' })
+  checkActive()
+  if (response.status === 401 && active && !url.pathname.startsWith('/api/v1/auth/') &&
+    !url.pathname.startsWith('/health/')) active.expire()
+  if (accepted ? !accepted.includes(response.status) : !response.ok) throw new ApiError(response.status)
   return response
 }
 

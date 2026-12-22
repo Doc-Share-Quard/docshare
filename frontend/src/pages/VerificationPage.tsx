@@ -19,12 +19,13 @@ export default function VerificationPage() {
         </>}
         {state.kind === 'onboarding' && <>
           <h1>Привязка Telegram</h1>
+          {state.expiresAt && <p>Регистрация даёт 15 минут на привязку Telegram. Файлы будут доступны после входа.</p>}
           <TelegramBinding />
           {binding.kind === 'linked' && <p>Войдите повторно, чтобы подтвердить вход.</p>}
         </>}
         {logoutError && <p role="alert">{logoutError}</p>}
         <button disabled={busy} onClick={logout}>
-          {binding.kind === 'linked' ? 'Перейти ко входу' : 'Отменить вход'}
+          {binding.kind === 'linked' || state.kind === 'onboarding' ? 'Перейти ко входу' : 'Отменить вход'}
         </button>
       </section>
     </main>
