@@ -14,3 +14,11 @@ export function useDialog() {
   }, [])
   return ref
 }
+
+// WebKit не всегда фокусирует кнопку при клике. Запоминаем её до showModal().
+export function dialogTrigger(open: () => void) {
+  return ({ currentTarget }: { currentTarget: HTMLButtonElement }) => {
+    currentTarget.focus({ preventScroll: true })
+    open()
+  }
+}

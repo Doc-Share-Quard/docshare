@@ -1,3 +1,4 @@
+import { dialogTrigger } from '../hooks/useDialog'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { ArrowLeft, ChevronRight, Download, Ellipsis, FileImage, FileText, Folder, FolderOpen,
@@ -143,7 +144,7 @@ function Directory({ folderId, service, access, subjects }: {
       <div className="files-heading">
         <h1>Файлы</h1>
         <div className="file-actions">
-          <button disabled={disabled} onClick={() => show({ kind: 'create' })}><FolderPlus />Создать папку</button>
+          <button disabled={disabled} onClick={dialogTrigger(() => show({ kind: 'create' }))}><FolderPlus />Создать папку</button>
           <button className="primary" disabled={disabled} onClick={() => picker.current?.click()}><Upload />Загрузить файл</button>
           <input hidden ref={picker} type="file" accept=".pdf,.png,.jpeg,.jpg" onChange={event => {
             const file = event.target.files?.[0]

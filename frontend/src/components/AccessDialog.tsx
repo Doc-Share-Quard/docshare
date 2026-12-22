@@ -1,4 +1,4 @@
-import { useDialog } from '../hooks/useDialog'
+import { dialogTrigger, useDialog } from '../hooks/useDialog'
 import { useEffect, useState } from 'react'
 import { UserRound, UsersRound, X } from 'lucide-react'
 import { accessError, uuid, type AccessRow, type AccessService, type AccessView,
@@ -29,7 +29,7 @@ export function Permissions({ view, item, subjects, revoke, busy, ancestors }: {
         {!parent && !inherited && r.object_id === item.id && r.object_type === item.type &&
           (relation === 'viewer' || relation === 'editor') &&
           <button disabled={busy} className="remove"
-            onClick={() => revoke({ relation, subject_id, subject_type })}>Отозвать</button>}
+            onClick={dialogTrigger(() => revoke({ relation, subject_id, subject_type }))}>Отозвать</button>}
       </li>
     )
   }

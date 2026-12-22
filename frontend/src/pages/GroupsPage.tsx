@@ -1,4 +1,4 @@
-import { useDialog } from '../hooks/useDialog'
+import { dialogTrigger, useDialog } from '../hooks/useDialog'
 import { useState } from 'react'
 import { Pencil, Plus, Search, UserMinus, UserPlus, UsersRound } from 'lucide-react'
 import { type Subject, uuid } from '../api/access'
@@ -125,7 +125,7 @@ export default function GroupsPage() {
     <div className="files groups">
       <div className="files-heading">
         <h1>Группы</h1>
-        <button className="primary" onClick={() => open({ action: 'create' })}><Plus />Создать группу</button>
+        <button className="primary" onClick={dialogTrigger(() => open({ action: 'create' }))}><Plus />Создать группу</button>
       </div>
       {message && <p role="status">{message}</p>}
       <div className="group-columns">
@@ -150,12 +150,12 @@ export default function GroupsPage() {
           {current ? <>
             <div className="files-heading">
               <h2>{current.name || 'Выбранная группа'}</h2>
-              <button onClick={() => open({ action: 'rename' })}><Pencil />Переименовать</button>
+              <button onClick={dialogTrigger(() => open({ action: 'rename' }))}><Pencil />Переименовать</button>
             </div>
             <small>UUID группы — {current.id}</small>
             <div className="files-heading">
               <h3>Участники{directory && ' · ' + members.length}</h3>
-              <button disabled={candidates?.length === 0} onClick={() => open({ action: 'add' })}>
+              <button disabled={candidates?.length === 0} onClick={dialogTrigger(() => open({ action: 'add' }))}>
                 <UserPlus />Добавить участника
               </button>
             </div>
@@ -164,11 +164,11 @@ export default function GroupsPage() {
               {shown.map(user => <div className="member-row" key={user.id}>
                 {user.name}
                 <button className="remove" aria-label={'Исключить участника — ' + user.name}
-                  onClick={() => open({ action: 'remove', member: user })}><UserMinus />Исключить</button>
+                  onClick={dialogTrigger(() => open({ action: 'remove', member: user }))}><UserMinus />Исключить</button>
               </div>)}
               {!shown.length && <p>{members.length ? 'Участники не найдены.' : 'В группе пока нет участников.'}</p>}
               {!candidates?.length && <p>Все доступные пользователи уже в группе.</p>}
-            </> : <button className="remove" onClick={() => open({ action: 'remove' })}>
+            </> : <button className="remove" onClick={dialogTrigger(() => open({ action: 'remove' }))}>
               <UserMinus />Исключить по UUID
             </button>}
           </> : <p>Выберите или создайте группу.</p>}

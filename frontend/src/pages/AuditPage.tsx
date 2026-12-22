@@ -1,4 +1,4 @@
-import { useDialog } from '../hooks/useDialog'
+import { dialogTrigger, useDialog } from '../hooks/useDialog'
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, RefreshCw, X } from 'lucide-react'
 import { auditError, javaAudit, type AuditQuery, type SecurityEvent } from '../api/audit'
@@ -167,7 +167,7 @@ export default function AuditPage() {
             <tbody>{rows.slice(0, size).map(event => (
               <tr key={event.id}>
                 <td>{time(event.createdAt)}</td>
-                <td><button onClick={() => setDetails(event)}>{title(event.type)}</button></td>
+                <td><button onClick={dialogTrigger(() => setDetails(event))}>{title(event.type)}</button></td>
                 <td>{actor(event.actorId)}</td>
                 <td>{target(event)}{event.targetId && <small>{identifier(event.targetId)}</small>}</td>
                 <td><Outcome value={event.outcome} /></td>
